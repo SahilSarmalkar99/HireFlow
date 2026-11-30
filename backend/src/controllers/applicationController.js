@@ -51,10 +51,17 @@ export async function submitApplication(req, res) {
       await application.save();
       if (application.score > 8) await notifyRecruiter(application, job, analysis).catch(err => console.error("Recruiter email failed:", err.message));
     } catch (err) {
-      application.agentError = err.message;
-      await application.save();
-      console.error("Agent analysis failed:", err.message);
-    }
+    application.agentError = err.message;
+    await application.save();
+
+    console.error("Agent analysis failed:", {
+        message: err.message,
+        cause: err.cause,
+        code: err.cause?.code,
+        hostname: err.cause?.hostname,
+        stack: err.stack
+    });
+}
   } catch (err) {
     await ik.deleteFile(uploaded.fileId).catch(() => {});
     throw err;

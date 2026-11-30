@@ -1,18 +1,20 @@
 
-import { Resend } from "resend";
+import { BrevoClient } from "@getbrevo/brevo";
 
-let resendClient;
+let brevoClient;
 
-function getResend() {
-  if (!process.env.RESEND_API_KEY) {
-    throw new Error("RESEND_API_KEY is missing from environment variables");
+function getBrevo() {
+  if (!process.env.BREVO_API_KEY) {
+    throw new Error("BREVO_API_KEY is missing");
   }
 
-  if (!resendClient) {
-    resendClient = new Resend(process.env.RESEND_API_KEY);
+  if (!brevoClient) {
+    brevoClient = new BrevoClient({
+      apiKey: process.env.BREVO_API_KEY,
+    });
   }
 
-  return resendClient;
+  return brevoClient;
 }
 
 export async function sendMail({
@@ -20,58 +22,68 @@ export async function sendMail({
   subject,
   text,
   html,
-  idempotencyKey
 }) {
   if (!to) {
-    throw new Error("Recipient email address is missing");
+    throw new Error("Recipient email is required");
   }
 
   if (!process.env.MAIL_FROM) {
-    throw new Error("MAIL_FROM is missing from environment variables");
+    throw new Error("MAIL_FROM is missing");
   }
 
-  const resend = getResend();
+  const brevo = getBrevo();
 
-  const { data, error } = await resend.emails.send(
-    {
-      from: process.env.MAIL_FROM,
-      to: Array.isArray(to) ? to : [to],
-      subject,
-      ...(text ? { text } : {}),
-      ...(html ? { html } : {})
-    },
-    idempotencyKey ? { idempotencyKey } : undefined
-  );
+  try {
+    const recipients = (Array.isArray(to) ? to : [to]).map(
+      (email) => ({ email })
+    );
 
-  if (error) {
-    console.error("Resend API error:", error);
-    throw new Error(error.message || "Email delivery request failed");
+    const result =
+      await brevo.transactionalEmails.sendTransacEmail({
+        sender: {
+          name: process.env.MAIL_FROM_NAME || "HireFlow",
+          email: process.env.MAIL_FROM,
+        },
+        to: recipients,
+        subject,
+        ...(text ? { textContent: text } : {}),
+        ...(html ? { htmlContent: html } : {}),
+      });
+
+    console.log("Brevo email sent:", result.messageId);
+
+    return result;
+  } catch (error) {
+    console.error("Brevo email error:", {
+      message: error.message,
+      statusCode: error.statusCode,
+      body: error.body,
+    });
+
+    throw new Error(
+      error.message || "Brevo email delivery failed"
+    );
   }
-
-  console.log("Email accepted by Resend:", data?.id);
-
-  return data;
 }
 
 export async function notifyRecruiter(application, job, analysis) {
   const to = process.env.ADMIN_EMAIL;
 
   if (!to) {
-    console.warn("ADMIN_EMAIL is not configured. Recruiter notification skipped.");
+    console.warn("ADMIN_EMAIL is missing. Recruiter notification skipped.");
     return null;
   }
 
   return sendMail({
     to,
-    subject: `New candidate: ${application.candidateName} — ${job.title}`,
+    subject: `New candidate: ${application.candidateName} - ${job.title}`,
     text: [
-      `Candidate: ${application.candidateName}`,
-      `Email: ${application.candidateEmail}`,
-      `Job: ${job.title}`,
-      `AI match score: ${analysis.score}/10`,
+      `New candidate applied for ${job.title}.`,
       "",
-      "Please review the candidate in your recruiter dashboard."
+      `Name: ${application.candidateName}`,
+      `Email: ${application.candidateEmail}`,
+      `Score: ${analysis?.score ?? application.score ?? "N/A"}/10`,
+      `Status: ${application.status}`,
     ].join("\n"),
-    idempotencyKey: `recruiter-notification-${application._id}`
   });
 }

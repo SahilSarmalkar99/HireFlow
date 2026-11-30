@@ -1,28 +1,77 @@
-import nodemailer from "nodemailer";
 
-function transporter() {
-  const required = ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"];
-  const missing = required.filter(k => !process.env[k]);
-  if (missing.length) throw new Error(`Email is not configured: ${missing.join(", ")}`);
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: String(process.env.SMTP_SECURE).toLowerCase() === "true",
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-  });
+import { Resend } from "resend";
+
+let resendClient;
+
+function getResend() {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is missing from environment variables");
+  }
+
+  if (!resendClient) {
+    resendClient = new Resend(process.env.RESEND_API_KEY);
+  }
+
+  return resendClient;
 }
 
-export async function sendMail({ to, subject, text, html }) {
-  const tx = transporter();
-  return tx.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html });
+export async function sendMail({
+  to,
+  subject,
+  text,
+  html,
+  idempotencyKey
+}) {
+  if (!to) {
+    throw new Error("Recipient email address is missing");
+  }
+
+  if (!process.env.MAIL_FROM) {
+    throw new Error("MAIL_FROM is missing from environment variables");
+  }
+
+  const resend = getResend();
+
+  const { data, error } = await resend.emails.send(
+    {
+      from: process.env.MAIL_FROM,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      ...(text ? { text } : {}),
+      ...(html ? { html } : {})
+    },
+    idempotencyKey ? { idempotencyKey } : undefined
+  );
+
+  if (error) {
+    console.error("Resend API error:", error);
+    throw new Error(error.message || "Email delivery request failed");
+  }
+
+  console.log("Email accepted by Resend:", data?.id);
+
+  return data;
 }
 
 export async function notifyRecruiter(application, job, analysis) {
-  const to = process.env.ADMIN_EMAIL || process.env.SMTP_USER;
-  if (!to) return;
-  await sendMail({
+  const to = process.env.ADMIN_EMAIL;
+
+  if (!to) {
+    console.warn("ADMIN_EMAIL is not configured. Recruiter notification skipped.");
+    return null;
+  }
+
+  return sendMail({
     to,
     subject: `New candidate: ${application.candidateName} — ${job.title}`,
-    text: `Candidate: ${application.candidateName}\nEmail: ${application.candidateEmail}\nJob: ${job.title}\nAI match score: ${analysis.score}/10\nPlease review in the recruiter dashboard.`
+    text: [
+      `Candidate: ${application.candidateName}`,
+      `Email: ${application.candidateEmail}`,
+      `Job: ${job.title}`,
+      `AI match score: ${analysis.score}/10`,
+      "",
+      "Please review the candidate in your recruiter dashboard."
+    ].join("\n"),
+    idempotencyKey: `recruiter-notification-${application._id}`
   });
 }

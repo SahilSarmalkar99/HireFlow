@@ -8,7 +8,7 @@ import { startResumeCleanup } from "./services/cleanup.js";
 
 const app = express();
 app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_URL?.split(",") || "http://localhost:5173" }));
+app.use(cors({ origin: process.env.FRONTEND_URL?.split(",") || "https://hireflow-tau-five.vercel.app" }));
 app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "recruitment-backend" }));
 app.use("/api", routes);

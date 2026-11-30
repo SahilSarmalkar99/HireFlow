@@ -1,3 +1,91 @@
+import multer from "multer";
+import Application from "../models/Application.js";
+import Job from "../models/Job.js";
+import { getImageKit } from "../config/imagekit.js";
+import { extractResumeText } from "../services/resumeText.js";
+import { analyzeCandidate } from "../services/agentClient.js";
+import { notifyRecruiter, sendMail } from "../services/mailer.js";
+
+export const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"];
+    cb(allowed.includes(file.mimetype) ? null : new Error("Only PDF, DOCX or TXT resumes are accepted"), allowed.includes(file.mimetype));
+  }
+});
+
+export async function submitApplication(req, res) {
+  const job = await Job.findOne({ _id: req.params.id, status: "open" });
+  if (!job) return res.status(404).json({ message: "Job not found or closed" });
+  const { candidateName, candidateEmail, phone } = req.body;
+  if (!candidateName?.trim() || !candidateEmail?.trim() || !req.file) {
+    return res.status(400).json({ message: "Name, email and resume are required" });
+  }
+
+  const text = await extractResumeText(req.file.buffer, req.file.mimetype);
+  if (text.trim().length < 40) return res.status(400).json({ message: "Could not read enough text from this resume. Try a text-based PDF or DOCX." });
+
+  const ik = getImageKit();
+  const uploaded = await ik.upload({
+    file: req.file.buffer.toString("base64"),
+    fileName: `resume-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+    folder: "/recruitment-resumes",
+    useUniqueFileName: true,
+    tags: ["recruitment-resume"]
+  });
+
+  const deleteAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  let application;
+  try {
+    application = await Application.create({
+      job: job._id, candidateName: candidateName.trim(), candidateEmail: candidateEmail.trim(),
+      phone: phone || "", resumeUrl: uploaded.url, imagekitFileId: uploaded.fileId,
+      resumeDeleteAt: deleteAt, status: "received"
+    });
+    try {
+      const analysis = await analyzeCandidate({ resumeText: text.slice(0, 45000), job });
+      application.score = Number(analysis.score);
+      application.analysis = analysis;
+      application.status = application.score > 8 ? "shortlisted" : "under_review";
+      await application.save();
+      if (application.score > 8) await notifyRecruiter(application, job, analysis).catch(err => console.error("Recruiter email failed:", err.message));
+    } catch (err) {
+      application.agentError = err.message;
+      await application.save();
+      console.error("Agent analysis failed:", err.message);
+    }
+  } catch (err) {
+    await ik.deleteFile(uploaded.fileId).catch(() => {});
+    throw err;
+  }
+  res.status(201).json({
+    message: "Application submitted successfully",
+    applicationId: application._id,
+    status: "received",
+    note: "Your application is submitted. The recruitment team will contact you if shortlisted."
+  });
+}
+
+export async function listApplications(req, res) {
+  const { jobId, status, search } = req.query;
+  const filter = {};
+  if (jobId) filter.job = jobId;
+  if (status) filter.status = status;
+  if (search) filter.$or = [
+    { candidateName: { $regex: search, $options: "i" } },
+    { candidateEmail: { $regex: search, $options: "i" } }
+  ];
+  const items = await Application.find(filter).populate("job", "title company").sort({ createdAt: -1 }).lean();
+  res.json(items);
+}
+export async function updateStatus(req, res) {
+  const allowed = ["received", "under_review", "shortlisted", "interview_scheduled", "rejected", "hired"];
+  if (!allowed.includes(req.body.status)) return res.status(400).json({ message: "Invalid status" });
+  const item = await Application.findByIdAndUpdate(req.params.id, { status: req.body.status, recruiterNotes: req.body.recruiterNotes || "" }, { new: true }).populate("job", "title company");
+  if (!item) return res.status(404).json({ message: "Application not found" });
+  res.json(item);
+}
 
 function validTimezone(timezone) {
   try {

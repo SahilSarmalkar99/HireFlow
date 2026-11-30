@@ -77,11 +77,6 @@ const applicationSchema = new mongoose.Schema(
       default: null
     },
 
-    interviewEndAt: {
-      type: Date,
-      default: null
-    },
-
     interviewTimezone: {
       type: String,
       default: "Asia/Kolkata"

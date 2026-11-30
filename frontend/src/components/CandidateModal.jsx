@@ -8,47 +8,51 @@ export default function CandidateModal({ candidateId, onClose, onUpdated }) {
   const load = () => api.get(`/candidates/${candidateId}`).then(r => { setCandidate(r.data.candidate); setStatus(r.data.candidate.status); setNotes(r.data.candidate.recruiterNotes || ""); });
   useEffect(() => { load(); }, [candidateId]);
   async function save() { try { await api.patch(`/candidates/${candidateId}/status`, { status, recruiterNotes: notes }); await load(); onUpdated(); } catch (e) { setError(e.response?.data?.message || "Update failed."); } }
- async function schedule(e) {
+
+async function schedule(e) {
   e.preventDefault();
   setError("");
 
-  const start = new Date(interview.startAt);
-  const end = new Date(interview.endAt);
-
-  if (
-    !interview.startAt ||
-    !interview.endAt ||
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime())
-  ) {
-    setError("Please select valid start and end times.");
-    return;
-  }
-
-  if (start.getTime() <= Date.now()) {
-    setError("Interview start time must be in the future.");
-    return;
-  }
-
-  if (end.getTime() <= start.getTime()) {
-    setError("End time must be after start time.");
-    return;
-  }
-
   try {
-    await api.post(`/candidates/${candidateId}/interview`, {
-      ...interview,
+    if (!interview.startAt) {
+      setError("Please select an interview date and time.");
+      return;
+    }
+
+    const start = new Date(interview.startAt);
+
+    if (Number.isNaN(start.getTime())) {
+      setError("Please select a valid interview date.");
+      return;
+    }
+
+    if (start <= new Date()) {
+      setError("Interview date must be in the future.");
+      return;
+    }
+
+    const payload = {
       startAt: start.toISOString(),
-      endAt: end.toISOString()
-    });
+      timezone: interview.timezone,
+      meetingLink: interview.meetingLink,
+      message: interview.message
+    };
+
+    await api.post(`/candidates/${candidateId}/interview`, payload);
 
     await load();
     onUpdated();
+    setError("");
   } catch (e) {
-    console.error("Interview API error:", e.response?.data || e);
-    setError(e.response?.data?.message || "Could not schedule interview.");
+    console.error("Interview scheduling error:", e.response?.data || e);
+
+    setError(
+      e.response?.data?.message ||
+      "Could not schedule interview."
+    );
   }
 }
+
   if (!candidate) return <div className="modal-backdrop"><div className="modal-card">Loading candidate…</div></div>;
   return <div className="modal-backdrop items-start overflow-y-auto py-6"><div className="modal-card max-w-3xl"><div className="flex justify-between"><div><p className="eyebrow">APPLICATION REVIEW</p><h2 className="text-2xl font-bold">{candidate.name}</h2><p className="muted">{candidate.email} · {candidate.phone}</p></div><button onClick={onClose}><X /></button></div>
     {error && <div className="notice my-3">{error}</div>}

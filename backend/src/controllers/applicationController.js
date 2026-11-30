@@ -102,7 +102,6 @@ function validTimezone(timezone) {
 function validateInterviewPayload(body = {}) {
   const {
     startAt,
-    endAt,
     interviewAt,
     dateTime,
     interviewDateTime,
@@ -110,66 +109,33 @@ function validateInterviewPayload(body = {}) {
     meetingLink = ""
   } = body;
 
-  const rawStart = startAt || interviewAt || dateTime || interviewDateTime;
+  const rawDate = startAt || interviewAt || dateTime || interviewDateTime;
 
-  if (typeof rawStart !== "string" || !rawStart.trim()) {
-    return { error: "Please select an interview start date and time." };
+  if (typeof rawDate !== "string" || !rawDate.trim()) {
+    return { error: "Please select a valid interview date and time." };
   }
 
-  if (typeof endAt !== "string" || !endAt.trim()) {
-    return { error: "Please select an interview end date and time." };
-  }
+  const start = new Date(rawDate);
 
-  // Require ISO timestamps containing a timezone offset.
-  const hasTimezone = value =>
-    /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
-
-  if (!hasTimezone(rawStart) || !hasTimezone(endAt)) {
-    return {
-      error: "Interview dates must include a timezone. Refresh the page and try again."
-    };
-  }
-
-  const start = new Date(rawStart);
-  const end = new Date(endAt);
-
-  if (
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime())
-  ) {
-    return { error: "Please select valid interview dates and times." };
+  if (Number.isNaN(start.getTime())) {
+    return { error: "Choose a valid interview date and time." };
   }
 
   if (start.getTime() <= Date.now()) {
-    return { error: "Interview start time must be in the future." };
-  }
-
-  if (end.getTime() <= start.getTime()) {
-    return {
-      error: "Interview end time must be after the start time."
-    };
+    return { error: "Interview date and time must be in the future." };
   }
 
   if (!validTimezone(timezone)) {
     return { error: "Please provide a valid timezone." };
   }
 
-  if (
-    meetingLink &&
-    !/^https?:\/\//i.test(meetingLink)
-  ) {
-    return {
-      error: "Meeting link must start with http:// or https://"
-    };
+  if (meetingLink && !/^https?:\/\//i.test(meetingLink)) {
+    return { error: "Meeting link must start with http:// or https://" };
   }
 
-  return {
-    start,
-    end,
-    timezone,
-    meetingLink
-  };
+  return { start, timezone, meetingLink };
 }
+
 
 function interviewMail(
   item,

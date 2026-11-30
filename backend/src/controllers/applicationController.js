@@ -1,0 +1,200 @@
+import multer from "multer";
+import Application from "../models/Application.js";
+import Job from "../models/Job.js";
+import { getImageKit } from "../config/imagekit.js";
+import { extractResumeText } from "../services/resumeText.js";
+import { analyzeCandidate } from "../services/agentClient.js";
+import { notifyRecruiter, sendMail } from "../services/mailer.js";
+
+export const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"];
+    cb(allowed.includes(file.mimetype) ? null : new Error("Only PDF, DOCX or TXT resumes are accepted"), allowed.includes(file.mimetype));
+  }
+});
+
+export async function submitApplication(req, res) {
+  const job = await Job.findOne({ _id: req.params.id, status: "open" });
+  if (!job) return res.status(404).json({ message: "Job not found or closed" });
+  const { candidateName, candidateEmail, phone } = req.body;
+  if (!candidateName?.trim() || !candidateEmail?.trim() || !req.file) {
+    return res.status(400).json({ message: "Name, email and resume are required" });
+  }
+
+  const text = await extractResumeText(req.file.buffer, req.file.mimetype);
+  if (text.trim().length < 40) return res.status(400).json({ message: "Could not read enough text from this resume. Try a text-based PDF or DOCX." });
+
+  const ik = getImageKit();
+  const uploaded = await ik.upload({
+    file: req.file.buffer.toString("base64"),
+    fileName: `resume-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+    folder: "/recruitment-resumes",
+    useUniqueFileName: true,
+    tags: ["recruitment-resume"]
+  });
+
+  const deleteAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  let application;
+  try {
+    application = await Application.create({
+      job: job._id, candidateName: candidateName.trim(), candidateEmail: candidateEmail.trim(),
+      phone: phone || "", resumeUrl: uploaded.url, imagekitFileId: uploaded.fileId,
+      resumeDeleteAt: deleteAt, status: "received"
+    });
+    try {
+      const analysis = await analyzeCandidate({ resumeText: text.slice(0, 45000), job });
+      application.score = Number(analysis.score);
+      application.analysis = analysis;
+      application.status = application.score > 8 ? "shortlisted" : "under_review";
+      await application.save();
+      if (application.score > 8) await notifyRecruiter(application, job, analysis).catch(err => console.error("Recruiter email failed:", err.message));
+    } catch (err) {
+      application.agentError = err.message;
+      await application.save();
+      console.error("Agent analysis failed:", err.message);
+    }
+  } catch (err) {
+    await ik.deleteFile(uploaded.fileId).catch(() => {});
+    throw err;
+  }
+  res.status(201).json({
+    message: "Application submitted successfully",
+    applicationId: application._id,
+    status: "received",
+    note: "Your application is submitted. The recruitment team will contact you if shortlisted."
+  });
+}
+
+export async function listApplications(req, res) {
+  const { jobId, status, search } = req.query;
+  const filter = {};
+  if (jobId) filter.job = jobId;
+  if (status) filter.status = status;
+  if (search) filter.$or = [
+    { candidateName: { $regex: search, $options: "i" } },
+    { candidateEmail: { $regex: search, $options: "i" } }
+  ];
+  const items = await Application.find(filter).populate("job", "title company").sort({ createdAt: -1 }).lean();
+  res.json(items);
+}
+export async function updateStatus(req, res) {
+  const allowed = ["received", "under_review", "shortlisted", "interview_scheduled", "rejected", "hired"];
+  if (!allowed.includes(req.body.status)) return res.status(400).json({ message: "Invalid status" });
+  const item = await Application.findByIdAndUpdate(req.params.id, { status: req.body.status, recruiterNotes: req.body.recruiterNotes || "" }, { new: true }).populate("job", "title company");
+  if (!item) return res.status(404).json({ message: "Application not found" });
+  res.json(item);
+}
+function validTimezone(timezone) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validateInterviewPayload(body = {}) {
+  const { startAt, interviewAt, dateTime, interviewDateTime, timezone = "Asia/Kolkata", meetingLink = "" } = body;
+  // Accept current and legacy client field names. All timestamps must include an offset.
+  const rawDate = startAt || interviewAt || dateTime || interviewDateTime;
+  if (typeof rawDate !== "string" || !rawDate.trim()) {
+    console.warn("Interview date missing from request body. Received keys:", Object.keys(body || {}));
+    return { error: "Interview date and time was not received. Refresh the dashboard and select the date again." };
+  }
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawDate);
+  if (!hasTimezone) {
+    return { error: "Interview date must include a timezone. Please refresh the admin page and select the date again." };
+  }
+  const start = new Date(rawDate);
+  if (Number.isNaN(start.getTime())) {
+    return { error: "Choose a valid future interview date and time" };
+  }
+  if (start.getTime() <= Date.now()) {
+    return { error: "Interview date and time must be in the future" };
+  }
+  if (!validTimezone(timezone)) return { error: "Please provide a valid timezone" };
+  if (meetingLink && !/^https?:\/\//i.test(meetingLink)) return { error: "Meeting link must start with http:// or https://" };
+  return { start, timezone, meetingLink };
+}
+
+function interviewMail(item, { start, timezone, meetingLink, message }, isReschedule = false) {
+  const formatted = new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "full", timeStyle: "short", timeZone: timezone
+  }).format(start);
+  return {
+    to: item.candidateEmail,
+    subject: `${isReschedule ? "Updated interview details" : "Interview invitation"} — ${item.job.title}`,
+    text: `Hello ${item.candidateName},\n\n${isReschedule ? "Your interview has been rescheduled." : "You are invited to an interview."}\n\nPosition: ${item.job.title} at ${item.job.company}\nInterview date and time: ${formatted}\nTimezone: ${timezone}\n${meetingLink ? `Meeting link: ${meetingLink}\n` : ""}\n${message || ""}\n\nRegards,\nRecruitment Team`
+  };
+}
+
+async function deliverInterview(req, res, isReschedule = false) {
+  const parsed = validateInterviewPayload(req.body);
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
+
+  const id = req.params.id;
+  const claimFilter = {
+    _id: id,
+    interviewInvitationSending: { $ne: true },
+    ...(isReschedule
+      ? { interviewInvitationSentAt: { $ne: null } }
+      : { interviewInvitationSentAt: null })
+  };
+  const claimed = await Application.findOneAndUpdate(
+    claimFilter,
+    { $set: { interviewInvitationSending: true } },
+    { new: true }
+  );
+
+  if (!claimed) {
+    const existing = await Application.findById(id).select("interviewInvitationSentAt interviewInvitationSending");
+    if (!existing) return res.status(404).json({ message: "Application not found" });
+    if (existing.interviewInvitationSending) return res.status(409).json({ message: "An interview invitation is already being sent. Please wait." });
+    if (!isReschedule && existing.interviewInvitationSentAt) return res.status(409).json({ message: "The interview invitation has already been sent. Use Reschedule Interview to send updated details." });
+    if (isReschedule && !existing.interviewInvitationSentAt) return res.status(409).json({ message: "Schedule the first interview before rescheduling it." });
+    return res.status(409).json({ message: "Interview invitation state changed. Refresh the candidate and try again." });
+  }
+
+  try {
+    const item = await Application.findById(id).populate("job", "title company");
+    if (!item) {
+      await Application.updateOne({ _id: id }, { $set: { interviewInvitationSending: false } });
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    item.interviewAt = parsed.start;
+    item.interviewTimezone = parsed.timezone;
+    item.meetingLink = parsed.meetingLink;
+    item.interviewMessage = req.body.message || "";
+    await item.save();
+
+    await sendMail(interviewMail(item, parsed, isReschedule));
+
+    item.interviewInvitationSentAt = new Date();
+    item.interviewInvitationSending = false;
+    item.status = "interview_scheduled";
+    await item.save();
+
+    return res.json({
+      message: isReschedule ? "Interview rescheduled and updated email sent" : "Interview scheduled and invitation sent",
+      application: item
+    });
+  } catch (error) {
+    await Application.updateOne({ _id: id }, { $set: { interviewInvitationSending: false } });
+    console.error(isReschedule ? "Interview reschedule failed:" : "Interview scheduling failed:", error);
+    return res.status(502).json({
+      message: "Interview details could not be emailed. Check SMTP settings and try again.",
+      detail: error.message
+    });
+  }
+}
+
+export async function scheduleInterview(req, res) {
+  return deliverInterview(req, res, false);
+}
+
+export async function rescheduleInterview(req, res) {
+  return deliverInterview(req, res, true);
+}

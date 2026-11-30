@@ -1,0 +1,104 @@
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../auth";
+import api from "../api";
+import { Sparkles, LogOut, BriefcaseBusiness, Users, Plus, Search, ExternalLink, X, CalendarDays, ClipboardList, CalendarClock, MailCheck, RefreshCw, Video, MapPin, Clock3 } from "lucide-react";
+
+const statuses = ["received", "under_review", "shortlisted", "interview_scheduled", "rejected", "hired"];
+const badge = { received: "bg-slate-100 text-slate-700", under_review: "bg-amber-100 text-amber-800", shortlisted: "bg-emerald-100 text-emerald-800", interview_scheduled: "bg-violet-100 text-violet-800", rejected: "bg-rose-100 text-rose-800", hired: "bg-blue-100 text-blue-800" };
+const emptyJob = { title: "", company: "", location: "", employmentType: "Full-time", experience: "", description: "", requiredSkills: "" };
+const emptyInterview = { startAt: "", timezone: "Asia/Kolkata", meetingLink: "", message: "" };
+
+function toLocalInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+export default function Dashboard() {
+  const { user, logout } = useAuth();
+  const [jobs, setJobs] = useState([]); const [apps, setApps] = useState([]);
+  const [tab, setTab] = useState("overview"); const [search, setSearch] = useState(""); const [jobFilter, setJobFilter] = useState("");
+  const [showJob, setShowJob] = useState(false); const [selected, setSelected] = useState(null);
+  const [error, setError] = useState(""); const [notice, setNotice] = useState("");
+  const [jobForm, setJobForm] = useState(emptyJob); const [interview, setInterview] = useState(emptyInterview);
+  const [rescheduling, setRescheduling] = useState(false); const [sendingInterview, setSendingInterview] = useState(false);
+
+  async function load() {
+    try { const [j, a] = await Promise.all([api.get("/jobs"), api.get("/applications")]); setJobs(j.data); setApps(a.data); }
+    catch (e) { setError(e.response?.data?.message || "Could not load dashboard"); }
+  }
+  useEffect(() => { load(); }, []);
+  const filtered = useMemo(() => apps.filter(a => (!jobFilter || String(a.job?._id) === jobFilter) && (!search || `${a.candidateName} ${a.candidateEmail} ${a.job?.title}`.toLowerCase().includes(search.toLowerCase()))), [apps, jobFilter, search]);
+
+  async function createJob(e) {
+    e.preventDefault();
+    try { await api.post("/jobs", { ...jobForm, requiredSkills: jobForm.requiredSkills.split(",").map(x => x.trim()).filter(Boolean) }); setShowJob(false); setJobForm(emptyJob); await load(); }
+    catch (e) { setError(e.response?.data?.message || "Could not create job"); }
+  }
+  async function changeStatus(id, status) {
+    try { await api.patch(`/applications/${id}/status`, { status }); await load(); setSelected(current => current ? { ...current, status } : current); }
+    catch (e) { setError(e.response?.data?.message || "Could not update status"); }
+  }
+  function openCandidate(candidate) {
+    setSelected(candidate); setRescheduling(false); setError(""); setNotice("");
+    setInterview(candidate.interviewAt ? {
+      startAt: toLocalInput(candidate.interviewAt),
+      timezone: candidate.interviewTimezone || "Asia/Kolkata", meetingLink: candidate.meetingLink || "", message: candidate.interviewMessage || ""
+    } : emptyInterview);
+  }
+  async function submitInterview(e) {
+    e.preventDefault(); setError(""); setNotice("");
+    if (!interview.startAt) return setError("Select an interview date and time.");
+    // datetime-local is a local wall-clock value; convert it once to ISO UTC
+    // so the API never parses a timezone-ambiguous date string.
+    const start = new Date(interview.startAt);
+    if (Number.isNaN(start.getTime())) return setError("Select a valid interview date and time.");
+    if (start.getTime() <= Date.now()) return setError("Interview date and time must be in the future.");
+    if (interview.meetingLink && !/^https?:\/\//i.test(interview.meetingLink)) return setError("Meeting link must start with https:// or http://.");
+    setSendingInterview(true);
+    try {
+      const isoInterviewAt = start.toISOString();
+      // Send both names for compatibility with older backend builds.
+      const payload = { ...interview, startAt: isoInterviewAt, interviewAt: isoInterviewAt };
+      const response = rescheduling
+        ? await api.patch(`/applications/${selected._id}/interview/reschedule`, payload)
+        : await api.post(`/applications/${selected._id}/interview`, payload);
+      setSelected(response.data.application); setRescheduling(false);
+      setNotice(response.data.message || "Interview invitation sent.");
+      await load();
+    } catch (e) {
+      console.error("Interview scheduling error:", e.response?.data || e);
+      setError(e.response?.data?.message || e.response?.data?.detail || "Could not send interview invitation.");
+    } finally { setSendingInterview(false); }
+  }
+
+  const counts = { total: apps.length, open: jobs.filter(j => j.status === "open").length, shortlisted: apps.filter(a => a.status === "shortlisted").length, interviews: apps.filter(a => a.status === "interview_scheduled").length };
+  const alreadySent = Boolean(selected?.interviewInvitationSentAt);
+
+  return <div className="min-h-screen bg-slate-50">
+    <aside className="fixed inset-y-0 hidden w-64 flex-col bg-[#17152e] p-5 text-white lg:flex"><div className="flex items-center gap-3 px-2 py-3 text-xl font-bold"><span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500"><Sparkles/></span>HireFlow</div><p className="mb-3 mt-10 px-3 text-xs font-semibold uppercase tracking-widest text-slate-500">Workspace</p>{[["overview", "Overview", ClipboardList], ["jobs", "Job postings", BriefcaseBusiness], ["applications", "Applications", Users]].map(([id, label, Icon]) => <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${tab === id ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}><Icon size={18}/>{label}</button>)}<div className="mt-auto rounded-2xl bg-white/5 p-4"><p className="text-sm font-semibold">{user?.name}</p><p className="mt-1 truncate text-xs text-slate-400">{user?.email}</p><button onClick={logout} className="mt-4 flex items-center gap-2 text-sm text-slate-300"><LogOut size={16}/> Sign out</button></div></aside>
+    <main className="lg:ml-64"><header className="sticky top-0 z-10 flex items-center justify-between border-b bg-white/90 px-5 py-4 backdrop-blur md:px-8"><div><p className="text-xs text-slate-400">Recruiter workspace</p><h1 className="text-xl font-bold capitalize">{tab}</h1></div><div className="flex items-center gap-2"><button onClick={() => setShowJob(true)} className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white"><Plus size={17}/> Post a job</button><button onClick={logout} className="rounded-xl border p-2 lg:hidden"><LogOut size={18}/></button></div></header>
+      <div className="mx-auto max-w-7xl space-y-7 p-5 md:p-8">{error && !selected && <div className="flex justify-between rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}<button onClick={() => setError("")}><X size={16}/></button></div>}
+        {tab === "overview" && <><div><h2 className="text-2xl font-bold">Good to see you, {user?.name?.split(" ")[0]}</h2><p className="mt-1 text-slate-500">Here is what's happening across your hiring pipeline.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Total applicants", counts.total, Users], ["Open positions", counts.open, BriefcaseBusiness], ["Shortlisted", counts.shortlisted, Sparkles], ["Interviews", counts.interviews, CalendarDays]].map(([label, value, Icon]) => <div key={label} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><div className="flex justify-between text-sm text-slate-500"><span>{label}</span><Icon size={18} className="text-brand"/></div><p className="mt-4 text-3xl font-bold">{value}</p></div>)}</div><section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><div className="mb-4 flex items-center justify-between"><h3 className="font-bold">Recent applications</h3><button onClick={() => setTab("applications")} className="text-sm font-semibold text-brand">View all</button></div><ApplicationTable items={apps.slice(0, 6)} onSelect={openCandidate}/></section><section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><h3 className="mb-4 font-bold">Active job postings</h3><JobTable jobs={jobs.filter(j => j.status === "open").slice(0, 5)}/></section></>}
+        {tab === "jobs" && <section className="rounded-2xl border bg-white p-5 shadow-soft"><div className="mb-5 flex items-center justify-between"><h2 className="font-bold">Your job postings</h2><button onClick={() => setShowJob(true)} className="rounded-xl bg-brand px-3 py-2 text-sm text-white">Create job</button></div><JobTable jobs={jobs}/></section>}
+        {tab === "applications" && <section className="rounded-2xl border bg-white p-5 shadow-soft"><div className="mb-5 flex flex-wrap gap-3"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search candidates…" className="w-full rounded-xl border py-2.5 pl-10 pr-3 text-sm"/></div><select value={jobFilter} onChange={e => setJobFilter(e.target.value)} className="rounded-xl border px-3 text-sm"><option value="">All jobs</option>{jobs.map(j => <option key={j._id} value={j._id}>{j.title}</option>)}</select></div><ApplicationTable items={filtered} onSelect={openCandidate}/></section>}
+      </div>
+    </main>
+    {showJob && <Modal title="Create a job posting" close={() => setShowJob(false)}><form onSubmit={createJob} className="space-y-3"><input required placeholder="Job title" className="w-full rounded-xl border p-3" value={jobForm.title} onChange={e => setJobForm({ ...jobForm, title: e.target.value })}/><input required placeholder="Company" className="w-full rounded-xl border p-3" value={jobForm.company} onChange={e => setJobForm({ ...jobForm, company: e.target.value })}/><div className="grid grid-cols-2 gap-3"><input placeholder="Location" className="rounded-xl border p-3" value={jobForm.location} onChange={e => setJobForm({ ...jobForm, location: e.target.value })}/><input placeholder="Experience e.g. 2+ years" className="rounded-xl border p-3" value={jobForm.experience} onChange={e => setJobForm({ ...jobForm, experience: e.target.value })}/></div><select className="w-full rounded-xl border p-3" value={jobForm.employmentType} onChange={e => setJobForm({ ...jobForm, employmentType: e.target.value })}><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Internship</option></select><input placeholder="Required skills (comma separated)" className="w-full rounded-xl border p-3" value={jobForm.requiredSkills} onChange={e => setJobForm({ ...jobForm, requiredSkills: e.target.value })}/><textarea required rows="7" placeholder="Job description (Markdown supported: headings, **bold**, and - bullet lists)" className="w-full rounded-xl border p-3" value={jobForm.description} onChange={e => setJobForm({ ...jobForm, description: e.target.value })}/><button className="w-full rounded-xl bg-brand py-3 font-semibold text-white">Publish job</button></form></Modal>}
+    {selected && <Modal title="Candidate review" close={() => { setSelected(null); setRescheduling(false); }}><div className="space-y-5"><div><p className="text-xs font-bold uppercase tracking-widest text-violet-600">Application review</p><h3 className="mt-1 text-2xl font-bold">{selected.candidateName}</h3><p className="mt-1 text-sm text-slate-500">{selected.candidateEmail} · {selected.phone || "No phone"}</p><p className="mt-1 text-sm font-medium">{selected.job?.title}</p></div>
+      <div className="rounded-2xl bg-violet-50 p-4"><p className="text-xs font-semibold uppercase text-violet-700">AI match score</p><p className="mt-1 text-3xl font-bold text-violet-800">{selected.score ?? "Pending"}{selected.score != null ? "/10" : ""}</p><p className="mt-2 text-sm text-slate-600">{selected.analysis?.reasoning || selected.agentError || "Analysis is not available yet."}</p></div>
+      {selected.resumeUrl && <a className="inline-flex items-center gap-2 text-sm font-semibold text-brand" href={selected.resumeUrl} target="_blank" rel="noreferrer">Open resume <ExternalLink size={15}/></a>}
+      <div><p className="mb-2 text-sm font-semibold">Matching skills</p><div className="flex flex-wrap gap-2">{(selected.analysis?.matching_skills || []).map(x => <span key={x} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700">{x}</span>)}</div><p className="mb-2 mt-3 text-sm font-semibold">Missing skills</p><div className="flex flex-wrap gap-2">{(selected.analysis?.missing_skills || []).map(x => <span key={x} className="rounded-full bg-rose-50 px-2.5 py-1 text-xs text-rose-700">{x}</span>)}</div></div>
+      <label className="block text-sm font-semibold">Application status<select value={selected.status} onChange={e => changeStatus(selected._id, e.target.value)} className="mt-2 w-full rounded-xl border p-3">{statuses.map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label>
+      {alreadySent && !rescheduling && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><div className="flex items-center gap-2 font-semibold text-emerald-800"><MailCheck size={18}/> Interview invitation sent</div><p className="mt-2 text-sm text-emerald-800">Sent on {new Date(selected.interviewInvitationSentAt).toLocaleString()}. The original invitation cannot be sent again.</p><div className="mt-3 space-y-1 text-sm text-emerald-900"><p><strong>Start:</strong> {selected.interviewAt ? new Date(selected.interviewAt).toLocaleString("en-IN", { timeZone: selected.interviewTimezone || "Asia/Kolkata" }) : "—"}</p>{selected.meetingLink && <a className="inline-flex items-center gap-1 font-semibold underline" href={selected.meetingLink} target="_blank" rel="noreferrer">Meeting link <ExternalLink size={13}/></a>}</div><button type="button" onClick={() => { setInterview({ startAt: toLocalInput(selected.interviewAt), timezone: selected.interviewTimezone || "Asia/Kolkata", meetingLink: selected.meetingLink || "", message: selected.interviewMessage || "" }); setRescheduling(true); setError(""); }} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white"><RefreshCw size={15}/> Reschedule interview</button></div>}
+      {(!alreadySent || rescheduling) && <form onSubmit={submitInterview} className="space-y-3 rounded-2xl border border-slate-200 p-4"><div><h4 className="flex items-center gap-2 font-semibold"><CalendarClock size={18}/>{rescheduling ? "Reschedule interview" : "Schedule interview"}</h4><p className="mt-1 text-xs text-slate-500">{rescheduling ? "The candidate will receive an updated invitation. The original invitation will not be resent." : "The invitation can be sent once. After it is sent, use Reschedule to make changes."}</p></div><label className="block text-xs font-semibold text-slate-600">Interview date & time<input name="startAt" type="datetime-local" required value={interview.startAt} onChange={e => setInterview({ ...interview, startAt: e.target.value })} className="mt-1 w-full rounded-xl border p-3 text-sm"/></label><label className="block text-xs font-semibold text-slate-600">Timezone<input value={interview.timezone} onChange={e => setInterview({ ...interview, timezone: e.target.value })} required className="mt-1 w-full rounded-xl border p-3 text-sm" placeholder="Asia/Kolkata"/></label><label className="block text-xs font-semibold text-slate-600">Meeting link (optional)<input type="url" value={interview.meetingLink} onChange={e => setInterview({ ...interview, meetingLink: e.target.value })} className="mt-1 w-full rounded-xl border p-3 text-sm" placeholder="https://meet.google.com/..."/></label><label className="block text-xs font-semibold text-slate-600">Message to candidate<textarea value={interview.message} onChange={e => setInterview({ ...interview, message: e.target.value })} rows="3" className="mt-1 w-full rounded-xl border p-3 text-sm" placeholder="Add instructions or anything the candidate should prepare."/></label>{error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}<div className="flex gap-2"><button disabled={sendingInterview} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-semibold text-white disabled:opacity-60">{sendingInterview ? "Sending…" : rescheduling ? "Confirm reschedule & email" : "Schedule & send invitation"}</button>{rescheduling && <button type="button" onClick={() => setRescheduling(false)} className="rounded-xl border px-4 text-sm font-semibold">Cancel</button>}</div></form>}
+      {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+    </div></Modal>}
+  </div>;
+}
+
+function JobTable({ jobs }) { return <div className="space-y-3">{jobs.length ? jobs.map(j => <div key={j._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-4"><div><p className="font-semibold">{j.title}</p><p className="mt-1 text-sm text-slate-500">{j.company} · {j.location || "Remote/unspecified"} · {j.applicationCount || 0} applicants</p><p className="mt-1 break-all text-xs text-brand">Apply URL: {window.location.origin}/apply/{j._id}</p></div><span className={`rounded-full px-3 py-1 text-xs ${j.status === "open" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{j.status}</span></div>) : <p className="py-8 text-center text-sm text-slate-400">No job postings yet.</p>}</div>; }
+function ApplicationTable({ items, onSelect }) { return <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="pb-3">Candidate</th><th className="pb-3">Position</th><th className="pb-3">AI score</th><th className="pb-3">Status</th><th className="pb-3">Applied</th><th/></tr></thead><tbody>{items.map(a => <tr key={a._id} className="border-t border-slate-100"><td className="py-3"><p className="font-semibold">{a.candidateName}</p><p className="text-xs text-slate-400">{a.candidateEmail}</p></td><td>{a.job?.title || "—"}</td><td className="font-semibold">{a.score ?? "Pending"}</td><td><span className={`rounded-full px-2.5 py-1 text-xs ${badge[a.status] || badge.received}`}>{a.status?.replaceAll("_", " ")}</span></td><td className="text-slate-500">{new Date(a.createdAt).toLocaleDateString()}</td><td><button onClick={() => onSelect(a)} className="font-semibold text-brand">Review</button></td></tr>)}</tbody></table>{!items.length && <p className="py-8 text-center text-sm text-slate-400">No applications found.</p>}</div>; }
+function Modal({ title, close, children }) { return <div className="fixed inset-0 z-30 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm"><div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-bold">{title}</h3><button onClick={close} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X/></button></div>{children}</div></div>; }

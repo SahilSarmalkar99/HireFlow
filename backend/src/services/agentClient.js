@@ -1,5 +1,5 @@
 export async function analyzeCandidate({ resumeText, job }) {
-  const base = process.env.AGENT_API_URL || "http://127.0.0.1:8001";
+  const base = process.env.AGENT_API_URL || "https://hireflow-agent-33qu.onrender.com";
   const response = await fetch(`${base}/analyze`, {
     method: "POST",
     headers: {

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Bot, X, Send, RotateCcw, ExternalLink, LoaderCircle } from "lucide-react";
 
-const AGENT_URL = (import.meta.env.VITE_AGENT_URL || "http://localhost:8000").replace(/\/$/, "");
+// const AGENT_URL = (import.meta.env.VITE_AGENT_URL || "http://localhost:8000").replace(/\/$/, "");
+const AGENT_URL = (import.meta.env.VITE_AGENT_URL || "https://hireflow-agent-33qu.onrender.com").replace(/\/$/, "");
 
 export default function ChatbotWidget() {
   const [open, setOpen] = useState(false);

@@ -5,4 +5,3 @@ pydantic>=2.14.3,<3,
 langchain==0.3.14
 langchain-groq==0.2.3
 langgraph==0.2.60
-workers

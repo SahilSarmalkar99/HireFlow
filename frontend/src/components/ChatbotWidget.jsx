@@ -17,7 +17,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const AGENT_URL = (
-  import.meta.env.VITE_AGENT_URL || "http://localhost:8000"
+  // import.meta.env.VITE_AGENT_URL || "http://localhost:8000"
+  import.meta.env.VITE_AGENT_URL || "https://hireflow-agent-33qu.onrender.com"
 ).replace(/\/$/, "");
 
 const createSessionId = () =>

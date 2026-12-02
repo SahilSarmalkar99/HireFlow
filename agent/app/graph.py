@@ -3,7 +3,7 @@ from typing import TypedDict, Any
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, END
-from app.schemas import AnalysisResult
+from schemas import AnalysisResult
 
 class RecruitmentState(TypedDict, total=False):
     resume_text: str

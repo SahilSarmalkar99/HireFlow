@@ -1,6 +1,9 @@
+
+import os
+import json
+
 from pymongo import MongoClient
 from langchain.tools import tool
-import os
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -8,16 +11,30 @@ load_dotenv()
 MONGO_URI = os.getenv("MONGO_URI")
 
 client = MongoClient(MONGO_URI)
-
 db = client["test"]
+
+
+def format_result(data):
+    """Always return a valid, non-empty string."""
+    return json.dumps(data, default=str, ensure_ascii=False)
 
 
 @tool
 def get_collections() -> str:
-    """
-    Get all available collections in the database.
-    """
-    return str(db.list_collection_names())
+    """Get all available collections in the database."""
+    try:
+        collections = db.list_collection_names()
+
+        if not collections:
+            return "No collections found in the database."
+
+        return format_result(collections)
+
+    except Exception as error:
+        return format_result({
+            "success": False,
+            "error": str(error)
+        })
 
 
 @tool
@@ -26,60 +43,73 @@ def mongodb_query(
     operation: str,
     filter_query: dict = None,
     update_query: dict = None,
-):
+) -> str:
     """
     Dynamic MongoDB operations.
 
     Args:
         collection_name: Collection to query.
-        operation: find, count, update, delete
+        operation: find, count, update, delete.
         filter_query: MongoDB filter.
         update_query: Fields to update.
     """
 
-    collection = db[collection_name]
+    try:
+        collection = db[collection_name]
+        filter_query = filter_query or {}
 
-    filter_query = filter_query or {}
+        if operation == "count":
+            result = {
+                "count": collection.count_documents(filter_query)
+            }
 
-    if operation == "count":
-        return {
-            "count": collection.count_documents(filter_query)
-        }
-
-    elif operation == "find":
-        data = list(
-            collection.find(
-                filter_query,
-                {"_id": 0}
+        elif operation == "find":
+            data = list(
+                collection.find(
+                    filter_query,
+                    {"_id": 0}
+                )
             )
-        )
 
-        return data
+            if not data:
+                return "No matching documents found."
 
-    elif operation == "update":
+            result = {
+                "success": True,
+                "count": len(data),
+                "results": data
+            }
 
-        if not update_query:
-            return "update_query is required"
+        elif operation == "update":
 
-        result = collection.update_many(
-            filter_query,
-            {"$set": update_query}
-        )
+            if not update_query:
+                return "update_query is required."
 
-        return {
-            "matched": result.matched_count,
-            "modified": result.modified_count
-        }
+            response = collection.update_many(
+                filter_query,
+                {"$set": update_query}
+            )
 
-    elif operation == "delete":
+            result = {
+                "matched": response.matched_count,
+                "modified": response.modified_count
+            }
 
-        result = collection.delete_many(
-            filter_query
-        )
+        elif operation == "delete":
 
-        return {
-            "deleted": result.deleted_count
-        }
+            response = collection.delete_many(filter_query)
 
-    else:
-        return f"Invalid operation: {operation}"
+            result = {
+                "deleted": response.deleted_count
+            }
+
+        else:
+            return f"Invalid operation: {operation}"
+
+        return format_result(result)
+
+    except Exception as error:
+        return format_result({
+            "success": False,
+            "error": str(error)
+        })

@@ -15,7 +15,8 @@ def generate_reply(session_id: str, message: str) -> str:
     config = {
         "configurable": {
             "thread_id": session_id
-        }
+        },
+         "recursion_limit" : 15
     }
 
     result = chatbot.invoke(

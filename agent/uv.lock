@@ -461,7 +461,7 @@ requires-dist = [
     { name = "langchain", specifier = "==0.3.14" },
     { name = "langchain-groq", specifier = "==0.2.3" },
     { name = "langgraph", specifier = "==0.2.60" },
-    { name = "pydantic" },
+    { name = "pydantic", specifier = "==2.14.4" },
     { name = "python-dotenv", specifier = "==1.0.1" },
 ]
 

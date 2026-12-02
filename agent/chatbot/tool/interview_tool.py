@@ -8,6 +8,10 @@ from bson import ObjectId
 from pymongo import MongoClient
 from dotenv import load_dotenv
 from langchain.tools import tool
+import json
+
+def format_result(data):
+    return json.dumps(data, default=str, ensure_ascii=False)
 
 load_dotenv()
 
@@ -103,8 +107,8 @@ def find_candidate_by_name(name: str) -> dict:
             "message": f"No candidate found with name {name}"
         }
 
-    return {
-        "success": True,
+    return format_result({
+    "success": True,
         "application_id": str(candidate["_id"]),
         "candidate_name": candidate.get("candidateName"),
         "candidate_email": candidate.get("candidateEmail"),
@@ -112,7 +116,7 @@ def find_candidate_by_name(name: str) -> dict:
         "job_id": str(candidate.get("job"))
         if candidate.get("job")
         else None,
-    }
+    })
 
 @tool
 def schedule_interview_and_send_email(

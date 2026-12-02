@@ -131,10 +131,17 @@ export async function submitApplication(req, res) {
         await notifyRecruiter(application, job, analysis).catch(err => console.error("Recruiter email failed:", err.message));
       }
     } catch (err) {
-      application.agentError = err.message;
-      await application.save();
-      console.error("Agent analysis failed:", err.message);
-    }
+  application.agentError = err.message || "Unknown agent error";
+  await application.save();
+
+  console.error("========== AI AGENT FAILURE ==========");
+  console.error("Message:", err.message);
+  console.error("Cause:", err.cause?.message);
+  console.error("Error code:", err.cause?.code);
+  console.error("Error name:", err.name);
+  console.error("Stack:", err.stack);
+  console.error("=======================================");
+}
 
     return res.status(201).json({
       message: "Application submitted successfully",

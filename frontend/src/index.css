@@ -120,3 +120,4 @@ button:disabled{cursor:not-allowed}
 .chatbot-panel form button{display:grid;place-items:center;width:44px;flex:0 0 44px;border:0;border-radius:10px;background:#f4cf45;color:#171717}
 .chatbot-panel footer{flex-shrink:0;color:#858c99;background:#191c22}
 @media(max-width:420px){.chatbot-panel header{padding:11px}.chatbot-panel .chatbot-messages{padding:11px}.chatbot-panel .chatbot-bubble{max-width:94%;font-size:12px}.chatbot-panel header button{width:32px;height:32px}}
+

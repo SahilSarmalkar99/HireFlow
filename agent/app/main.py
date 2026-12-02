@@ -2,8 +2,8 @@ import os
 import secrets
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
-from .schemas import AnalyzeRequest
-from .graph import build_graph
+from app.schemas import AnalyzeRequest
+from app.graph import build_graph
 from chatbot.routes import router as chatbot_router
 from fastapi.middleware.cors import CORSMiddleware
 from workers import asgi

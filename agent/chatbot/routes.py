@@ -1,6 +1,6 @@
 from fastapi import APIRouter
-from .schemas import ChatRequest, ResetRequest
-from .service import generate_reply, reset_session
+from chatbot.schemas import ChatRequest, ResetRequest
+from chatbot.service import generate_reply, reset_session
 
 router = APIRouter(prefix="/chatbot", tags=["Chatbot"])
 

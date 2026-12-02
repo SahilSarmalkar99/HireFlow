@@ -24,10 +24,7 @@ def build_graph():
         temperature=0.1,
         api_key=os.environ["GROQ_API_KEY"]
     )
-    structured = llm.with_structured_output(
-    AnalysisResult,
-    method="json_mode"
-)
+    structured = llm.with_structured_output(AnalysisResult)
 
     def extract_jd_node(state: RecruitmentState):
         prompt = f'''Extract job requirements into JSON with keys: must_have_skills (array), nice_to_have_skills (array), minimum_experience (string), education (string), responsibilities (array), seniority (string). Do not infer requirements not present.
@@ -56,70 +53,21 @@ RESUME:
             parsed = {"skills": [], "years_experience": "Not clearly stated", "roles": [], "education": [], "projects": [], "evidence": []}
         return {"resume_profile": parsed}
 
-
     def match_node(state: RecruitmentState):
-        prompt = f"""
-    You are an evidence-based recruitment evaluation assistant.
-
-    Compare the candidate's resume with the job requirements.
-
-    Return a valid JSON object with these fields:
-    - score: number between 0 and 10
-    - matching_skills: array of strings
-    - partial_skills: array of strings
-    - missing_skills: array of strings
-    - experience_analysis: string
-    - education_analysis: string
-    - strengths: array of strings
-    - concerns: array of strings
-    - reasoning: string
-    - recommendation: string
-
-    JOB REQUIREMENTS:
-    {json.dumps(state.get("jd_requirements", {}), ensure_ascii=False)}
-
-    RESUME PROFILE:
-    {json.dumps(state.get("resume_profile", {}), ensure_ascii=False)}
-
-    JOB DESCRIPTION:
-    {state["job_description"]}
-
-    Rules:
-    - Use only job-related evidence.
-    - Never infer protected characteristics.
-    - Do not assume missing information proves lack of ability.
-    - Explain uncertainty.
-    - The score is advisory, not a final hiring decision.
-    - Return JSON only.
-    """
-
-        try:
-            result = structured.invoke([
-                SystemMessage(
-                    content=(
-                        "You are a fair recruitment decision-support assistant. "
-                        "Return valid JSON matching the required schema. "
-                        "Never make a final hiring decision."
-                    )
-                ),
-                HumanMessage(content=prompt)
-            ])
-
-            if isinstance(result, AnalysisResult):
-                parsed = result.model_dump()
-            elif isinstance(result, dict):
-                parsed = AnalysisResult.model_validate(result).model_dump()
-            else:
-                raise ValueError(
-                    f"Unexpected structured output type: {type(result)}"
-                )
-
-            return {"match_analysis": parsed}
-
-        except Exception as e:
-            print(f"Candidate matching failed: {type(e).__name__}: {e}")
-            raise
-
+        prompt = f'''Compare resume profile with job requirements. Return structured fields:
+score (0-10), matching_skills, partial_skills, missing_skills, experience_analysis, education_analysis, strengths, concerns, reasoning, recommendation.
+Use job-related evidence only. Do not penalize or reward protected characteristics, names, photos, age, gender, religion, caste, ethnicity, disability, nationality, marital status or other protected traits. Do not assume missing information is proof of lack of ability. Explain uncertainty. Score is advisory only, not an automatic hiring decision.
+JOB REQUIREMENTS:
+{json.dumps(state.get("jd_requirements",{}), ensure_ascii=False)}
+RESUME PROFILE:
+{json.dumps(state.get("resume_profile",{}), ensure_ascii=False)}
+JOB DESCRIPTION:
+{state["job_description"]}'''
+        result = structured.invoke([
+            SystemMessage(content="You are a fair, evidence-based recruitment decision-support assistant. Never make a final hiring decision."),
+            HumanMessage(content=prompt)
+        ])
+        return {"match_analysis": result.model_dump()}
 
     def validate_node(state: RecruitmentState):
         data = state.get("match_analysis", {})

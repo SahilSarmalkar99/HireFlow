@@ -7,6 +7,7 @@ const jobSchema = new mongoose.Schema({
   experience: { type: String, default: "Not specified" },
   description: { type: String, required: true },
   requiredSkills: [{ type: String, trim: true }],
+  applicationFormType: { type: String, enum: ["article_oom", "article_standard", "professional"], default: "article_oom" },
   status: { type: String, enum: ["open", "closed"], default: "open" },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
 }, { timestamps: true });

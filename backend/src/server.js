@@ -8,13 +8,14 @@ import { startResumeCleanup } from "./services/cleanup.js";
 
 const app = express();
 app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_URL?.split(",") || "https://hireflow-tau-five.vercel.app" }));
+app.use(cors({ origin: process.env.FRONTEND_URL?.split(",") || "http://localhost:5173" }));
 app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "recruitment-backend" }));
 app.use("/api", routes);
 app.use((err, _req, res, _next) => {
   console.error(err);
-  res.status(err.status || 500).json({ message: err.message || "Internal server error" });
+  const status = err.status || err.statusCode || (err.name === "MulterError" ? 400 : 500);
+  res.status(status).json({ message: status >= 500 ? "Internal server error" : (err.message || "Request failed") });
 });
 
 const port = Number(process.env.PORT || 5000);

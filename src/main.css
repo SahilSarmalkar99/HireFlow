@@ -1,0 +1,13 @@
+/* Add your CSS code here */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 250px; /* Adjust as needed */
+  height: 100%;
+  overflow-y: auto;
+}
+
+.chatbot-container {
+  margin-left: 250px; /* Adjust based on sidebar width */
+}

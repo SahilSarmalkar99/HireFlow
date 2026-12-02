@@ -1,0 +1,10 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hireflow-agent",
+  "main": "app/main.py",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": [
+    "python_workers"
+  ]
+}

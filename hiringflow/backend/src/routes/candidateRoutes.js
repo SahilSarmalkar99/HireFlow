@@ -1,0 +1,12 @@
+import { Router } from "express";
+import { apply, listCandidates, getCandidate, updateStatus, scheduleInterview } from "../controllers/candidateController.js";
+import { resumeUpload } from "../middleware/upload.js";
+import { requireAuth } from "../middleware/auth.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+const router = Router();
+router.post("/apply", resumeUpload.single("resume"), asyncHandler(apply));
+router.get("/", requireAuth, asyncHandler(listCandidates));
+router.get("/:id", requireAuth, asyncHandler(getCandidate));
+router.patch("/:id/status", requireAuth, asyncHandler(updateStatus));
+router.post("/:id/interview", requireAuth, asyncHandler(scheduleInterview));
+export default router;

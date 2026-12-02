@@ -10,11 +10,18 @@ export async function listJobs(req, res) {
 export async function createJob(req, res) {
   const { title, company, description } = req.body;
   if (!title || !company || !description) return res.status(400).json({ message: "Title, company and description are required" });
-  const job = await Job.create({ ...req.body, createdBy: req.user.id });
+  const allowedFormTypes = ["article_oom", "article_standard", "professional"];
+  const applicationFormType = req.body.applicationFormType || "article_oom";
+  if (!allowedFormTypes.includes(applicationFormType)) return res.status(400).json({ message: "Invalid application form category" });
+  const job = await Job.create({ ...req.body, applicationFormType, createdBy: req.user.id });
   res.status(201).json(job);
 }
 export async function updateJob(req, res) {
-  const job = await Job.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const updates = { ...req.body };
+  if (updates.applicationFormType && !["article_oom", "article_standard", "professional"].includes(updates.applicationFormType)) {
+    return res.status(400).json({ message: "Invalid application form category" });
+  }
+  const job = await Job.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
   if (!job) return res.status(404).json({ message: "Job not found" });
   res.json(job);
 }
@@ -24,7 +31,7 @@ export async function deleteJob(req, res) {
   res.json({ message: "Job deleted" });
 }
 export async function getPublicJob(req, res) {
-  const job = await Job.findOne({ _id: req.params.id, status: "open" }).select("title company location employmentType experience description requiredSkills");
+  const job = await Job.findOne({ _id: req.params.id, status: "open" }).select("title company location employmentType experience description requiredSkills applicationFormType");
   if (!job) return res.status(404).json({ message: "This job is no longer accepting applications" });
   res.json(job);
 }

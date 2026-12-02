@@ -27,6 +27,21 @@ const applicationSchema = new mongoose.Schema(
       default: ""
     },
 
+    applicationFormType: {
+      type: String,
+      enum: ["article_oom", "article_standard", "professional"],
+      default: "article_oom"
+    },
+
+    // Complete category-specific candidate application answers.
+    formData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    },
+
+    photoUrl: { type: String, default: "" },
+    photoFileId: { type: String, default: "" },
+
     resumeUrl: {
       type: String,
       required: true

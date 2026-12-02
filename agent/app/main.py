@@ -4,9 +4,21 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 from .schemas import AnalyzeRequest
 from .graph import build_graph
+from chatbot.routes import router as chatbot_router
+from fastapi.middleware.cors import CORSMiddleware
+from workers import asgi
 
 load_dotenv()
-app = FastAPI(title="LangGraph Groq Recruitment Agent", version="1.0.0")
+app = FastAPI(title="LangGraph Groq Recruitment Agent", version="1.1.0")
+# The chatbot widget runs in the recruiter's browser on the Vercel frontend.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in os.getenv("CHATBOT_CORS_ORIGINS", "*").split(",") if origin.strip()],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+app.include_router(chatbot_router)
 workflow = None
 
 @app.on_event("startup")
@@ -39,3 +51,7 @@ def analyze(payload: AnalyzeRequest, x_agent_api_key: str = Header(default="")):
         return output["result"]
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Analysis failed: {str(exc)[:300]}")
+
+
+
+Default = asgi.entrypoint(app)

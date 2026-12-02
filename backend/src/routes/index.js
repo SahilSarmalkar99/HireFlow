@@ -15,7 +15,7 @@ router.post("/jobs", requireAuth, wrap(createJob));
 router.patch("/jobs/:id", requireAuth, wrap(updateJob));
 router.delete("/jobs/:id", requireAuth, wrap(deleteJob));
 router.get("/public/jobs/:id", wrap(getPublicJob));
-router.post("/public/jobs/:id/apply", applyLimiter, upload.single("resume"), wrap(submitApplication));
+router.post("/public/jobs/:id/apply", applyLimiter, upload.fields([{ name: "resume", maxCount: 1 }, { name: "photo", maxCount: 1 }]), wrap(submitApplication));
 router.get("/applications", requireAuth, wrap(listApplications));
 router.patch("/applications/:id/status", requireAuth, wrap(updateStatus));
 router.post("/applications/:id/interview", requireAuth, wrap(scheduleInterview));

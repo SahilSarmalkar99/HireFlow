@@ -8,70 +8,145 @@ import { notifyRecruiter, sendMail } from "../services/mailer.js";
 
 export const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 },
+  limits: { fileSize: 8 * 1024 * 1024, files: 2, fields: 100, fieldSize: 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"];
-    cb(allowed.includes(file.mimetype) ? null : new Error("Only PDF, DOCX or TXT resumes are accepted"), allowed.includes(file.mimetype));
+    const resumeTypes = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "text/plain"
+    ];
+    const photoTypes = ["image/jpeg", "image/png", "image/webp"];
+    const allowed = file.fieldname === "resume"
+      ? resumeTypes.includes(file.mimetype)
+      : file.fieldname === "photo" && photoTypes.includes(file.mimetype);
+    cb(allowed ? null : new Error(file.fieldname === "photo"
+      ? "Photo must be JPG, PNG or WEBP"
+      : "Resume must be PDF, DOCX or TXT"), allowed);
   }
 });
+
+const allowedFormTypes = ["article_oom", "article_standard", "professional"];
+
+function parseApplicationFormData(raw) {
+  if (!raw) return {};
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    const error = new Error("Application form data is not valid JSON");
+    error.status = 400;
+    throw error;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    const error = new Error("Application form data must be an object");
+    error.status = 400;
+    throw error;
+  }
+  return parsed;
+}
 
 export async function submitApplication(req, res) {
   const job = await Job.findOne({ _id: req.params.id, status: "open" });
   if (!job) return res.status(404).json({ message: "Job not found or closed" });
+
+  const resume = req.files?.resume?.[0];
+  const photo = req.files?.photo?.[0];
   const { candidateName, candidateEmail, phone } = req.body;
-  if (!candidateName?.trim() || !candidateEmail?.trim() || !req.file) {
-    return res.status(400).json({ message: "Name, email and resume are required" });
+  const formType = req.body.applicationFormType || job.applicationFormType || "article_oom";
+  if (!allowedFormTypes.includes(formType)) return res.status(400).json({ message: "Invalid application form category" });
+  if (formType !== (job.applicationFormType || "article_oom")) {
+    return res.status(400).json({ message: "The application form category does not match this job. Please refresh the page." });
+  }
+  if (!candidateName?.trim() || !candidateEmail?.trim() || !phone?.trim() || !resume || !photo) {
+    return res.status(400).json({ message: "Name, email, mobile number, photo and resume are required" });
   }
 
-  const text = await extractResumeText(req.file.buffer, req.file.mimetype);
+  const formData = parseApplicationFormData(req.body.formData);
+  if (JSON.stringify(formData).length > 900_000) {
+    return res.status(413).json({ message: "Application form answers are too large. Please shorten long responses." });
+  }
+  if (photo && photo.size > 5 * 1024 * 1024) {
+    return res.status(400).json({ message: "Photo must be 5 MB or smaller." });
+  }
+  if (String(formData.name || "").trim() !== candidateName.trim() || String(formData.email || "").trim().toLowerCase() !== candidateEmail.trim().toLowerCase()) {
+    return res.status(400).json({ message: "Candidate name or email is missing from the application form" });
+  }
+  const requiredAnswers = ["name", "email", "mobileNumber", "signature", "declarationName", "declarationDate"];
+  if (formType === "professional") requiredAnswers.push("positionAppliedFor");
+  const missingAnswer = requiredAnswers.find(key => !String(formData[key] || "").trim());
+  if (missingAnswer) return res.status(400).json({ message: `Please complete the required application field: ${missingAnswer}` });
+  if (formType === "professional") {
+    const criteriaRows = Array.isArray(formData.jobAcceptanceCriteria) ? formData.jobAcceptanceCriteria : [];
+    const totalPoints = criteriaRows.reduce((sum, row) => sum + (Number(row?.["Criteria weight (points)"]) || 0), 0);
+    if (totalPoints !== 100) return res.status(400).json({ message: `Job acceptance criteria must total exactly 100 points. Current total: ${totalPoints}.` });
+  }
+
+  const text = await extractResumeText(resume.buffer, resume.mimetype);
   if (text.trim().length < 40) return res.status(400).json({ message: "Could not read enough text from this resume. Try a text-based PDF or DOCX." });
 
   const ik = getImageKit();
-  const uploaded = await ik.upload({
-    file: req.file.buffer.toString("base64"),
-    fileName: `resume-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
-    folder: "/recruitment-resumes",
-    useUniqueFileName: true,
-    tags: ["recruitment-resume"]
-  });
-
-  const deleteAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  let application;
+  let uploadedResume;
+  let uploadedPhoto;
   try {
-    application = await Application.create({
-      job: job._id, candidateName: candidateName.trim(), candidateEmail: candidateEmail.trim(),
-      phone: phone || "", resumeUrl: uploaded.url, imagekitFileId: uploaded.fileId,
-      resumeDeleteAt: deleteAt, status: "received"
+    uploadedResume = await ik.upload({
+      file: resume.buffer.toString("base64"),
+      fileName: `resume-${Date.now()}-${resume.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+      folder: "/recruitment-resumes",
+      useUniqueFileName: true,
+      tags: ["recruitment-resume"]
     });
+    if (photo) {
+      uploadedPhoto = await ik.upload({
+        file: photo.buffer.toString("base64"),
+        fileName: `candidate-photo-${Date.now()}-${photo.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+        folder: "/recruitment-photos",
+        useUniqueFileName: true,
+        tags: ["recruitment-candidate-photo"]
+      });
+    }
+
+    const deleteAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const application = await Application.create({
+      job: job._id,
+      candidateName: candidateName.trim(),
+      candidateEmail: candidateEmail.trim(),
+      phone: phone.trim(),
+      applicationFormType: formType,
+      formData,
+      photoUrl: uploadedPhoto?.url || "",
+      photoFileId: uploadedPhoto?.fileId || "",
+      resumeUrl: uploadedResume.url,
+      imagekitFileId: uploadedResume.fileId,
+      resumeDeleteAt: deleteAt,
+      status: "received"
+    });
+
     try {
       const analysis = await analyzeCandidate({ resumeText: text.slice(0, 45000), job });
       application.score = Number(analysis.score);
       application.analysis = analysis;
       application.status = application.score > 8 ? "shortlisted" : "under_review";
       await application.save();
-      if (application.score > 8) await notifyRecruiter(application, job, analysis).catch(err => console.error("Recruiter email failed:", err.message));
+      if (application.score > 8) {
+        await notifyRecruiter(application, job, analysis).catch(err => console.error("Recruiter email failed:", err.message));
+      }
     } catch (err) {
-    application.agentError = err.message;
-    await application.save();
+      application.agentError = err.message;
+      await application.save();
+      console.error("Agent analysis failed:", err.message);
+    }
 
-    console.error("Agent analysis failed:", {
-        message: err.message,
-        cause: err.cause,
-        code: err.cause?.code,
-        hostname: err.cause?.hostname,
-        stack: err.stack
+    return res.status(201).json({
+      message: "Application submitted successfully",
+      applicationId: application._id,
+      status: application.status,
+      note: "Your application is submitted. The recruitment team will contact you if shortlisted."
     });
-}
   } catch (err) {
-    await ik.deleteFile(uploaded.fileId).catch(() => {});
+    if (uploadedResume?.fileId) await ik.deleteFile(uploadedResume.fileId).catch(() => {});
+    if (uploadedPhoto?.fileId) await ik.deleteFile(uploadedPhoto.fileId).catch(() => {});
     throw err;
   }
-  res.status(201).json({
-    message: "Application submitted successfully",
-    applicationId: application._id,
-    status: "received",
-    note: "Your application is submitted. The recruitment team will contact you if shortlisted."
-  });
 }
 
 export async function listApplications(req, res) {
@@ -146,7 +221,7 @@ function validateInterviewPayload(body = {}) {
 
 function interviewMail(
   item,
-  { start, end, timezone, meetingLink, message },
+  { start, timezone, meetingLink, message },
   isReschedule = false
 ) {
   const formatter = new Intl.DateTimeFormat("en-IN", {
@@ -156,7 +231,6 @@ function interviewMail(
   });
 
   const formattedStart = formatter.format(start);
-  const formattedEnd = formatter.format(end);
 
   const greeting = `Hello ${item.candidateName},`;
 
@@ -171,8 +245,7 @@ function interviewMail(
     "",
     `Position: ${item.job.title}`,
     `Company: ${item.job.company || "Recruitment Team"}`,
-    `Start: ${formattedStart}`,
-    `End: ${formattedEnd}`,
+    `Date and time: ${formattedStart}`,
     `Timezone: ${timezone}`,
     meetingLink ? `Meeting link: ${meetingLink}` : "",
     "",
@@ -272,12 +345,9 @@ async function deliverInterview(req, res, isReschedule = false) {
     item.meetingLink = parsed.meetingLink;
     item.interviewMessage = req.body.message || "";
 
-    // Requires interviewEndAt to exist in the Application schema.
-    item.interviewEndAt = parsed.end;
-
     await item.save();
 
-    // Send email using Resend API.
+    // Send the invitation through the configured transactional email provider.
     const emailResult = await sendMail({
       ...interviewMail(item, parsed, isReschedule),
       idempotencyKey: `interview-${item._id}-${isReschedule ? "reschedule" : "initial"}-${parsed.start.getTime()}`
@@ -291,8 +361,8 @@ async function deliverInterview(req, res, isReschedule = false) {
 
     return res.json({
       message: isReschedule
-        ? "Interview rescheduled and invitation email accepted by Resend."
-        : "Interview scheduled and invitation email accepted by Resend.",
+        ? "Interview rescheduled and invitation email accepted by the email provider."
+        : "Interview scheduled and invitation email accepted by the email provider.",
       emailId: emailResult?.id,
       application: item
     });

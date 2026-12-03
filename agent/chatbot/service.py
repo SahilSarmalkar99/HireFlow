@@ -8,6 +8,7 @@ from chatbot.chatgraph import chatbot
 from chatbot.guardrails import guardrail_response
 from chatbot.tool.recruiter_tools import (
     _db, _owner_id, _recent_applications_data, _candidate_detail_data,
+    query_recruitment_data,
 )
 
 MAX_SESSION_LENGTH = 120
@@ -22,6 +23,8 @@ def _normalized_intent_words(message: str) -> set[str]:
         "applicant", "applicants", "application", "applications",
         "candidate", "candidates", "recent", "latest", "list", "show",
         "detail", "details", "profile", "all", "email", "job", "jobs",
+        "pending", "action", "actions", "user", "users", "recruiter", "recruiters",
+        "record", "records", "database", "collection", "candidate", "candidates",
     }
     normalized = set(words)
     for word in words:
@@ -79,7 +82,9 @@ def _format_candidate_details(data: dict) -> str:
         f"- **Applied for:** {value('jobTitle')}",
         f"- **Company:** {value('company')}",
         f"- **Application status:** {value('status')}",
+        f"- **Experience:** {value('experienceYears', 'Not specified')} years",
         f"- **AI score:** {value('score')}",
+        f"- **Cover note:** {value('coverNote')}",
         f"- **Applied on:** {created or 'Not available'}",
         f"- **Interview:** {interview or 'Not scheduled'}",
         f"- **Recruiter notes:** {value('recruiterNotes')}",
@@ -109,14 +114,49 @@ def generate_reply(session_id: str, message: str, recruiter_id: str) -> dict:
     # deciding whether to call a tool for simple list/latest/detail requests.
     words = _normalized_intent_words(message)
     has_candidate_context = bool(words & {"candidate", "candidates", "applicant", "applicants", "application", "applications"})
-    asks_for_details = bool(words & {"detail", "details", "profile"}) or ("recent" in words and "candidate" in words and "list" not in words)
-    asks_for_list = bool(words & {"list", "all", "show", "display"}) and has_candidate_context
-    if has_candidate_context and asks_for_details:
+    has_application_context = bool(words & {"applicant", "applicants", "application", "applications"})
+    asks_for_details = bool(words & {"detail", "details", "profile"}) or (("recent" in words or "latest" in words) and "candidate" in words and "candidates" not in words and "list" not in words)
+    asks_for_list = bool(words & {"list", "all", "show", "display"}) and has_application_context
+    if has_candidate_context and asks_for_details and not has_application_context:
         data = _candidate_detail_data(recruiter_id)
         return {"reply": _format_candidate_details(data), "pending_action": None}
-    if asks_for_list or (has_candidate_context and "recent" in words and "detail" not in words and "details" not in words):
+    if asks_for_list or (has_application_context and "recent" in words and "detail" not in words and "details" not in words):
         data = _recent_applications_data(recruiter_id, 10)
         return {"reply": _format_recent_applications(data), "pending_action": None}
+
+    # Directly route straightforward collection-list requests. Complex filtered
+    # questions continue through LangGraph, where the model selects the same tool.
+    collection = None
+    if "pending" in words and ({"action", "actions", "email"} & words):
+        collection = "pending_actions"
+    elif "user" in words or "users" in words:
+        collection = "users"
+    elif "recruiter" in words or "recruiters" in words:
+        collection = "recruiters"
+    elif "job" in words or "jobs" in words:
+        collection = "jobs"
+    elif "application" in words or "applications" in words or "applicant" in words or "applicants" in words:
+        collection = "applications"
+    elif "candidate" in words or "candidates" in words:
+        collection = "candidates"
+    if collection and bool(words & {"list", "show", "display", "all", "recent", "latest", "get", "view"}):
+        raw = query_recruitment_data.func(collection=collection, limit=10, recruiter_id=recruiter_id)
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            payload = {"success": False, "message": "The database returned an unreadable response."}
+        if not payload.get("success"):
+            reply = payload.get("message", "Unable to retrieve this data.")
+        else:
+            records = payload.get("records", [])
+            reply = f"## {collection.replace('_', ' ').title()} ({payload.get('count', len(records))})\\n\\n"
+            if records:
+                reply += "```json\\n" + json.dumps(records, indent=2, default=str, ensure_ascii=False)[:9000] + "\\n```"
+            else:
+                reply += "No matching records were found for your recruiter account."
+            if collection in {"users", "recruiters"}:
+                reply += "\\n\\nFor security, only your own profile is available."
+        return {"reply": reply, "pending_action": None}
 
     started_at = datetime.now(timezone.utc)
     config = {"configurable": {"thread_id": session_id}, "recursion_limit": 10}

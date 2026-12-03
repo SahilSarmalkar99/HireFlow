@@ -8,8 +8,13 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from app.config import settings
 from chatbot.state import ChatbotState
 from chatbot.tool.recruiter_tools import (
-    recruiter_overview, search_recruiter_candidates, search_recruiter_jobs,
-    list_recent_applications, get_candidate_details, propose_candidate_email
+    recruiter_overview,
+    search_recruiter_candidates,
+    search_recruiter_jobs,
+    list_recent_applications,
+    get_candidate_details,
+    query_recruitment_data,
+    propose_candidate_email,
 )
 
 SYSTEM_PROMPT = """You are HireFlow, the recruitment operations assistant inside an authenticated recruiter's workspace.
@@ -38,14 +43,21 @@ TOOL USE:
 - Use list_recent_applications whenever the recruiter asks to list/show applicants or applications, or asks for recent applications.
 - Use get_candidate_details for a named candidate or the latest/recent candidate details.
 - Use search_recruiter_candidates for specific name/email/status searches and search_recruiter_jobs for job details.
+- For any request to list, search, inspect, count, or summarize records in applications, candidates, jobs, pending_actions, recruiters, or users, use query_recruitment_data with the matching collection name and relevant filters. This tool retrieves current MongoDB data, not guessed or cached information.
+- Collection access rules: applications and candidates are restricted to records attached to jobs owned by the authenticated recruiter; jobs are restricted by createdBy; pending_actions are restricted by recruiterId; users can return only the authenticated user's own profile; recruiters can return only the recruiter profile matching the authenticated user's email. Never list other users or recruiters, and never reveal password hashes or secrets.
 - Use propose_candidate_email only when the recruiter clearly asks to prepare a candidate email.
 - If a candidate name is ambiguous, ask for clarification rather than drafting to a guessed recipient.
 - Summarize tool results clearly, include relevant dates/statuses, and state when no records match.
 - Keep answers concise, practical and transparent about uncertainty."""
 checkpointer = MemorySaver()
 tools = [
-    recruiter_overview, list_recent_applications, get_candidate_details,
-    search_recruiter_candidates, search_recruiter_jobs, propose_candidate_email
+    recruiter_overview,
+    list_recent_applications,
+    get_candidate_details,
+    search_recruiter_candidates,
+    search_recruiter_jobs,
+    query_recruitment_data,
+    propose_candidate_email,
 ]
 tool_node = ToolNode(tools, handle_tool_errors=True)
 llm = ChatGroq(

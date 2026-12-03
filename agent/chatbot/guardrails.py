@@ -11,7 +11,7 @@ RECRUITMENT_TERMS = re.compile(
     r"\b(recruit|recruitment|hiring|hireflow|candidate|candidates|applicant|applicants|application|applications|resume|resumes|cv|job|jobs|"
     r"interview|shortlist|shortlisted|onboard|position|vacancy|pipeline|offer|employee|hr|"
     r"score|skills|experience|status|dashboard|company|role|email|mail|message|contact|draft|send|communication|"
-    r"schedule|meeting|metric|analytics|overview|count|pipeline|follow-up|drafting|communication)\b", re.I
+    r"schedule|meeting|metric|analytics|overview|count|pipeline|follow-up|drafting|communication|user|users|recruiter|recruiters|pending|action|actions|record|records|database|collection|profile)\b", re.I
 )
 SMALL_TALK = re.compile(r"^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|help)[!. ]*$", re.I)
 
@@ -31,7 +31,9 @@ def guardrail_response(message: str) -> str | None:
     fuzzy_recruitment_terms = {
         "candidate", "candidates", "applicant", "applicants",
         "application", "applications", "recruitment", "resume",
-        "interview", "job", "jobs", "hiring",
+        "interview", "job", "jobs", "hiring", "user", "users", "recruiter",
+        "recruiters", "pending", "action", "actions", "record", "records",
+        "database", "collection", "profile",
     }
     has_fuzzy_recruitment_term = any(
         get_close_matches(token, fuzzy_recruitment_terms, n=1, cutoff=0.70)

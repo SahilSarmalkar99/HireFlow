@@ -132,6 +132,55 @@ def _candidate_detail_data(recruiter_id: str, candidate_name: str = "") -> dict:
     """Return a safe, recruiter-scoped candidate application summary."""
     if _db is None:
         return {"success": False, "message": "Recruitment database is unavailable."}
+    owner = _owner_id(recruiter_id)
+    if owner is None:
+        return {"success": False, "message": "Recruiter context is invalid."}
+    # Prefer the dedicated candidates collection, then fall back to applications.
+    try:
+        owned_job_ids = [job["_id"] for job in _db.jobs.find({"createdBy": owner}, {"_id": 1})]
+        candidate_query = {"job": {"$in": owned_job_ids}}
+        if candidate_name.strip():
+            term = re.escape(candidate_name.strip()[:100])
+            candidate_query["$or"] = [
+                {"name": {"$regex": term, "$options": "i"}},
+                {"email": {"$regex": term, "$options": "i"}},
+            ]
+        candidate_doc = _db.candidates.find_one(
+            candidate_query,
+            {"name": 1, "email": 1, "phone": 1, "experienceYears": 1, "coverNote": 1,
+             "agent": 1, "status": 1, "recruiterNotes": 1, "interview": 1, "createdAt": 1, "job": 1},
+            sort=[("createdAt", -1)],
+        )
+    except Exception:
+        return {"success": False, "message": "Unable to retrieve candidate details."}
+    if candidate_doc:
+        job_doc = _db.jobs.find_one({"_id": candidate_doc.get("job"), "createdBy": owner},
+                                    {"title": 1, "company": 1})
+        agent_data = candidate_doc.get("agent") or {}
+        interview_data = candidate_doc.get("interview") or {}
+        normalized = {
+            "candidateName": candidate_doc.get("name"),
+            "candidateEmail": candidate_doc.get("email"),
+            "phone": candidate_doc.get("phone"),
+            "experienceYears": candidate_doc.get("experienceYears"),
+            "coverNote": candidate_doc.get("coverNote"),
+            "status": candidate_doc.get("status"),
+            "score": agent_data.get("suitabilityScore"),
+            "createdAt": candidate_doc.get("createdAt"),
+            "interviewAt": interview_data.get("startAt"),
+            "meetingLink": interview_data.get("meetingLink"),
+            "recruiterNotes": candidate_doc.get("recruiterNotes"),
+            "jobTitle": (job_doc or {}).get("title", ""),
+            "company": (job_doc or {}).get("company", ""),
+            "analysis": {
+                "summary": agent_data.get("summary"),
+                "matchedSkills": agent_data.get("matchedSkills"),
+                "missingSkills": agent_data.get("missingSkills"),
+                "experienceAssessment": agent_data.get("experienceAssessment"),
+            },
+        }
+        return {"success": True, "candidate": normalized}
+
     pipeline = _owned_application_pipeline(recruiter_id)
     if pipeline is None:
         return {"success": False, "message": "Recruiter context is invalid."}
@@ -225,16 +274,37 @@ def propose_candidate_email(
     safe_body = (body or "").strip()[:8000]
     if len(cleaned) < 2 or not safe_subject or len(safe_body) < 10:
         return json.dumps({"success": False, "message": "A candidate name, subject and meaningful email body are required."})
-    pipeline = _owned_application_pipeline(recruiter_id, {"candidateName": {"$regex": "^" + re.escape(cleaned) + "$", "$options": "i"}})
-    if pipeline is None:
+    owner = _owner_id(recruiter_id)
+    if owner is None:
         return json.dumps({"success": False, "message": "Recruiter context is invalid."})
-    pipeline += [{"$sort": {"createdAt": -1}}, {"$limit": 2},
-                 {"$project": {"candidateName": 1, "candidateEmail": 1, "status": 1, "jobTitle": "$_job.title"}}]
+    exact_name = {"$regex": "^" + re.escape(cleaned) + "$", "$options": "i"}
     try:
-        matches = list(_db.applications.aggregate(pipeline, maxTimeMS=5000))
+        application_pipeline = _owned_application_pipeline(
+            recruiter_id, {"candidateName": exact_name}
+        )
+        application_pipeline += [
+            {"$sort": {"createdAt": -1}}, {"$limit": 2},
+            {"$project": {"candidateName": 1, "candidateEmail": 1, "status": 1,
+                          "jobTitle": "$_job.title"}}
+        ]
+        application_matches = list(_db.applications.aggregate(application_pipeline, maxTimeMS=5000))
+
+        owned_job_ids = [job["_id"] for job in _db.jobs.find({"createdBy": owner}, {"_id": 1})]
+        candidate_matches = list(_db.candidates.aggregate([
+            {"$match": {"job": {"$in": owned_job_ids}, "name": exact_name}},
+            {"$lookup": {"from": "jobs", "localField": "job", "foreignField": "_id", "as": "_job"}},
+            {"$unwind": "$_job"},
+            {"$sort": {"createdAt": -1}}, {"$limit": 2},
+            {"$project": {"candidateName": "$name", "candidateEmail": "$email",
+                          "status": 1, "jobTitle": "$_job.title"}}
+        ], maxTimeMS=5000))
+
+        matches = application_matches + candidate_matches
         if len(matches) != 1:
-            return json.dumps({"success": False, "message": "Candidate was not uniquely identified. Search by a more specific full name before drafting."})
+            return json.dumps({"success": False, "message": "Candidate was not uniquely identified across your applications and candidates. Search by a more specific full name before drafting."})
         candidate = matches[0]
+        if not candidate.get("candidateEmail"):
+            return json.dumps({"success": False, "message": "This candidate does not have a usable email address."})
         action = {
             "recruiterId": _owner_id(recruiter_id),
             "sessionId": session_id[:140],
@@ -258,3 +328,147 @@ def propose_candidate_email(
         }, ensure_ascii=False)
     except Exception:
         return json.dumps({"success": False, "message": "Unable to prepare the email draft."})
+
+
+@tool
+def query_recruitment_data(
+    collection: str,
+    search: str = "",
+    status: str = "",
+    limit: int = 10,
+    recruiter_id: Annotated[str, InjectedState("recruiter_id")] = "",
+) -> str:
+    """Retrieve live, safe records from one of the HireFlow collections: applications, candidates, jobs, pending_actions, recruiters, or users. Use this for recruiter questions about lists, details, counts, statuses, latest records, and searching. The collection must be one of those six names. Access is always scoped to the authenticated recruiter; users and recruiters collections return ONLY the signed-in user's own profile, never a directory. Never request or return password hashes, credentials, tokens, or private secrets."""
+    allowed_collections = {
+        "applications", "candidates", "jobs", "pending_actions", "recruiters", "users"
+    }
+    collection_name = (collection or "").strip().lower()
+    if collection_name not in allowed_collections:
+        return json.dumps({"success": False, "message": "Unsupported HireFlow data collection."})
+    if _db is None:
+        return json.dumps({"success": False, "message": "Recruitment database is unavailable."})
+    owner = _owner_id(recruiter_id)
+    if owner is None:
+        return json.dumps({"success": False, "message": "Recruiter context is invalid."})
+
+    try:
+        safe_limit = max(1, min(int(limit), 25))
+    except (TypeError, ValueError):
+        safe_limit = 10
+    term = re.sub(r"[\x00-\x1f]", " ", str(search or "")).strip()[:100]
+    status_term = str(status or "").strip()[:50]
+    regex = re.compile(re.escape(term), re.IGNORECASE) if term else None
+
+    try:
+        if collection_name == "jobs":
+            query = {"createdBy": owner}
+            if regex:
+                query["$or"] = [{"title": regex}, {"company": regex}, {"location": regex}]
+            if status_term:
+                if status_term not in {"open", "closed"}:
+                    return json.dumps({"success": False, "message": "Unsupported job status."})
+                query["status"] = status_term
+            projection = {"title": 1, "company": 1, "location": 1, "employmentType": 1,
+                          "experience": 1, "requiredSkills": 1, "status": 1, "createdAt": 1}
+            rows = list(_db.jobs.find(query, projection).sort("createdAt", -1).limit(safe_limit))
+            for row in rows:
+                row["application_count"] = _db.applications.count_documents({"job": row["_id"]}, limit=10000)
+                row.pop("_id", None)
+
+        elif collection_name == "applications":
+            job_ids = [x["_id"] for x in _db.jobs.find({"createdBy": owner}, {"_id": 1})]
+            query = {"job": {"$in": job_ids}}
+            if regex:
+                query["$or"] = [{"candidateName": regex}, {"candidateEmail": regex}, {"phone": regex}]
+            if status_term:
+                allowed = {"received", "under_review", "shortlisted", "interview_scheduled", "rejected", "hired"}
+                if status_term not in allowed:
+                    return json.dumps({"success": False, "message": "Unsupported application status."})
+                query["status"] = status_term
+            projection = {"candidateName": 1, "candidateEmail": 1, "phone": 1, "status": 1,
+                          "score": 1, "createdAt": 1, "interviewAt": 1, "recruiterNotes": 1,
+                          "analysis": 1, "job": 1}
+            rows = list(_db.applications.find(query, projection).sort("createdAt", -1).limit(safe_limit))
+            job_map = {str(j["_id"]): j for j in _db.jobs.find({"_id": {"$in": job_ids}}, {"title": 1, "company": 1})}
+            for row in rows:
+                job = job_map.get(str(row.get("job")), {})
+                row["jobTitle"] = job.get("title", "")
+                row["company"] = job.get("company", "")
+                row.pop("_id", None)
+                row.pop("job", None)
+
+        elif collection_name == "candidates":
+            job_ids = [x["_id"] for x in _db.jobs.find({"createdBy": owner}, {"_id": 1})]
+            query = {"job": {"$in": job_ids}}
+            if regex:
+                query["$or"] = [{"name": regex}, {"email": regex}, {"phone": regex},
+                                {"coverNote": regex}, {"agent.summary": regex}]
+            if status_term:
+                allowed = {"New", "Under Review", "Shortlisted", "Interview Scheduled", "Selected", "Rejected"}
+                if status_term not in allowed:
+                    return json.dumps({"success": False, "message": "Unsupported candidate status."})
+                query["status"] = status_term
+            projection = {"name": 1, "email": 1, "phone": 1, "experienceYears": 1,
+                          "coverNote": 1, "agent.status": 1, "agent.suitabilityScore": 1,
+                          "agent.summary": 1, "agent.matchedSkills": 1, "agent.missingSkills": 1,
+                          "status": 1, "recruiterNotes": 1, "interview": 1, "createdAt": 1, "job": 1}
+            rows = list(_db.candidates.find(query, projection).sort("createdAt", -1).limit(safe_limit))
+            job_map = {str(j["_id"]): j for j in _db.jobs.find({"_id": {"$in": job_ids}}, {"title": 1, "company": 1})}
+            for row in rows:
+                job = job_map.get(str(row.get("job")), {})
+                row["jobTitle"] = job.get("title", "")
+                row["company"] = job.get("company", "")
+                row.pop("_id", None)
+                row.pop("job", None)
+
+        elif collection_name == "pending_actions":
+            query = {"recruiterId": owner}
+            if status_term:
+                if status_term not in {"pending", "processing", "sent", "rejected", "failed"}:
+                    return json.dumps({"success": False, "message": "Unsupported action status."})
+                query["status"] = status_term
+            if regex:
+                query["$or"] = [{"candidateName": regex}, {"candidateEmail": regex}, {"subject": regex}]
+            projection = {"actionType": 1, "status": 1, "candidateName": 1, "candidateEmail": 1,
+                          "jobTitle": 1, "subject": 1, "createdAt": 1, "sentAt": 1, "errorMessage": 1}
+            rows = list(_db.pending_actions.find(query, projection).sort("createdAt", -1).limit(safe_limit))
+            for row in rows:
+                row.pop("_id", None)
+
+        elif collection_name == "users":
+            # Never expose the user directory. Only the authenticated identity is readable.
+            row = _db.users.find_one({"_id": owner}, {"name": 1, "email": 1, "role": 1, "createdAt": 1, "updatedAt": 1})
+            if row:
+                row.pop("_id", None)
+                rows = [row]
+            else:
+                rows = []
+
+        else:  # recruiters
+            # Recruiter model is separate from the authenticated User model.
+            # Match by the signed-in email and explicitly exclude credentials.
+            user = _db.users.find_one({"_id": owner}, {"email": 1})
+            rows = []
+            if user and user.get("email"):
+                row = _db.recruiters.find_one(
+                    {"email": str(user["email"]).lower()},
+                    {"name": 1, "email": 1, "role": 1, "active": 1, "createdAt": 1, "updatedAt": 1},
+                )
+                if row:
+                    row.pop("_id", None)
+                    rows = [row]
+
+        # Mongo documents can contain ObjectIds/datetimes; default=str makes them safe JSON.
+        return json.dumps({
+            "success": True,
+            "collection": collection_name,
+            "count": len(rows),
+            "filters": {"search": term or None, "status": status_term or None},
+            "records": rows,
+        }, default=str, ensure_ascii=False)
+    except Exception:
+        return json.dumps({
+            "success": False,
+            "collection": collection_name,
+            "message": f"Unable to retrieve {collection_name} data. Check database connectivity and collection schema.",
+        })

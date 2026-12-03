@@ -1,5 +1,6 @@
 export async function analyzeCandidate({ resumeText, job }) {
-  const base = process.env.AGENT_API_URL || "http://127.0.0.1:8000";
+  const base = (process.env.AGENT_API_URL || process.env.AGENT_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+  if (!process.env.AGENT_API_KEY) throw new Error("Agent service is not configured.");
   const response = await fetch(`${base}/analyze`, {
     method: "POST",
     headers: {
@@ -13,8 +14,8 @@ export async function analyzeCandidate({ resumeText, job }) {
       required_skills: job.requiredSkills || [],
       experience_required: job.experience || ""
     }),
-    signal: AbortSignal.timeout(120000)
+    signal: AbortSignal.timeout(90000)
   });
-  if (!response.ok) throw new Error(`Agent returned ${response.status}: ${(await response.text()).slice(0, 500)}`);
+  if (!response.ok) throw new Error(`Agent analysis request failed (${response.status}).`);
   return response.json();
 }

@@ -4,12 +4,28 @@ import { createJob, deleteJob, getPublicJob, listJobs, updateJob } from "../cont
 import { listApplications, rescheduleInterview, scheduleInterview, submitApplication, updateStatus, upload } from "../controllers/applicationController.js";
 import { requireAuth } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
+import { sendChatMessage, resetChatSession } from "../services/chatbotClient.js";
 
 const router = Router();
+const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
 const applyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 router.post("/auth/login", wrap(login));
+router.post("/chatbot/chat", requireAuth, chatLimiter, wrap(async (req, res) => {
+  const { session_id, message } = req.body || {};
+  if (typeof session_id !== "string" || session_id.length < 1 || session_id.length > 120) return res.status(400).json({ message: "Invalid chat session." });
+  if (typeof message !== "string" || !message.trim() || message.length > 6000) return res.status(400).json({ message: "Message must contain 1–6000 characters." });
+  const scopedSession = `${String(req.user.id || req.user._id || req.user.email || "recruiter")}:${session_id}`;
+  res.json(await sendChatMessage(scopedSession, message.trim()));
+}));
+router.post("/chatbot/reset", requireAuth, chatLimiter, wrap(async (req, res) => {
+  const { session_id } = req.body || {};
+  if (typeof session_id !== "string" || session_id.length < 1 || session_id.length > 120) return res.status(400).json({ message: "Invalid chat session." });
+  const scopedSession = `${String(req.user.id || req.user._id || req.user.email || "recruiter")}:${session_id}`;
+  res.json(await resetChatSession(scopedSession));
+}));
+
 router.get("/jobs", requireAuth, wrap(listJobs));
 router.post("/jobs", requireAuth, wrap(createJob));
 router.patch("/jobs/:id", requireAuth, wrap(updateJob));

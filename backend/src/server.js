@@ -2,15 +2,23 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import mongoose from "mongoose";
 import { connectDB } from "./config/db.js";
 import routes from "./routes/index.js";
 import { startResumeCleanup } from "./services/cleanup.js";
 
 const app = express();
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_URL?.split(",") || "http://localhost:5173" }));
+const allowedOrigins = (process.env.FRONTEND_URL || "https://hireflow-tau-five.vercel.app").split(",").map(origin => origin.trim()).filter(Boolean);
+app.use(cors({ origin: allowedOrigins, methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"] }));
 app.use(express.json({ limit: "1mb" }));
-app.get("/api/health", (_req, res) => res.json({ ok: true, service: "recruitment-backend" }));
+app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 200, standardHeaders: "draft-7", legacyHeaders: false }));
+app.get("/api/health", (_req, res) => {
+  const database = mongoose.connection.readyState === 1 ? "connected" : "disconnected";
+  res.status(database === "connected" ? 200 : 503).json({ ok: database === "connected", service: "recruitment-backend", database });
+});
 app.use("/api", routes);
 app.use((err, _req, res, _next) => {
   console.error(err);

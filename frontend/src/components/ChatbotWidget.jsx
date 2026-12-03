@@ -1,11 +1,9 @@
 
 import { useState, useRef, useEffect } from "react";
 import {
-  Bot,
   X,
   Send,
   RotateCcw,
-  ExternalLink,
   LoaderCircle,
   User,
   AlertCircle,
@@ -15,11 +13,7 @@ import {
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
-const AGENT_URL = (
-  // import.meta.env.VITE_AGENT_URL || "http://localhost:8000"
-  import.meta.env.VITE_AGENT_URL || "https://hireflow-agent-33qu.onrender.com"
-).replace(/\/$/, "");
+import api from "../api";
 
 const createSessionId = () =>
   `hf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -28,14 +22,11 @@ const INITIAL_MESSAGE = {
   role: "assistant",
   content: `Hello! I'm your **HireFlow AI assistant**.
 
-I can help you with:
-- Reviewing candidate applications.
-- Finding candidate information.
-- Analyzing recruitment data.
-- Scheduling interviews.
-- Managing your hiring workflow.
+I can help with candidates, applications, job postings, hiring metrics and interview preparation.
 
-What would you like to do today?`,
+I can look up recruitment information. You stay in control of changes and interview invitations through the dashboard.
+
+What would you like to work on today?`,
 };
 
 function MessageContent({ content }) {
@@ -174,7 +165,7 @@ function MessageContent({ content }) {
   );
 }
 
-function Avatar({ role }) {
+function Avatar({ role, thinking = false }) {
   const isUser = role === "user";
 
   return (
@@ -185,7 +176,7 @@ function Avatar({ role }) {
           : "border-[#f4cf45]/30 bg-[#f4cf45] text-[#171717] shadow-[0_4px_15px_rgba(244,207,69,0.12)]"
       }`}
     >
-      {isUser ? <User size={17} /> : <Bot size={19} />}
+      {isUser ? <User size={17} /> : <img src={thinking ? "/hireflow-mascot-thinking.png" : "/hireflow-mascot.png"} alt="" className={`h-full w-full rounded-xl object-cover ${thinking ? "mascot-thinking" : ""}`} />}
     </div>
   );
 }
@@ -231,26 +222,10 @@ export default function ChatbotWidget() {
     setError("");
 
     try {
-      const response = await fetch(`${AGENT_URL}/chatbot/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          session_id: sessionId,
-          message: text,
-        }),
+      const { data } = await api.post("/chatbot/chat", {
+        session_id: sessionId,
+        message: text,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : "Chatbot request failed"
-        );
-      }
 
       const reply =
         typeof data.reply === "string"
@@ -263,7 +238,7 @@ export default function ChatbotWidget() {
       ]);
     } catch (err) {
       setError(
-        `${err.message}. Please check your agent connection and try again.`
+        `${err.response?.data?.message || err.message || "Chat request failed"}. Please try again.`
       );
     } finally {
       setSending(false);
@@ -275,15 +250,7 @@ export default function ChatbotWidget() {
     if (sending) return;
 
     try {
-      await fetch(`${AGENT_URL}/chatbot/reset`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          session_id: sessionId,
-        }),
-      });
+      await api.post("/chatbot/reset", { session_id: sessionId });
     } catch {
       // Reset the local conversation even if the API is unavailable.
     }
@@ -320,8 +287,8 @@ export default function ChatbotWidget() {
           {/* Header */}
           <header className="relative flex shrink-0 items-center justify-between border-b border-[#343943] bg-[#202329] px-4 py-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#f4cf45]/30 bg-[#f4cf45] text-[#171717]">
-                <Bot size={23} />
+              <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6e9e5] bg-[#fffdf5]">
+                <img src="/hireflow-mascot.png" alt="HireFlow assistant mascot" className="h-full w-full object-cover" />
               </div>
 
               <div className="min-w-0">
@@ -351,21 +318,6 @@ export default function ChatbotWidget() {
 
               <button
                 type="button"
-                title="API documentation"
-                onClick={() =>
-                  window.open(
-                    `${AGENT_URL}/docs`,
-                    "_blank",
-                    "noopener,noreferrer"
-                  )
-                }
-                className="grid h-9 w-9 place-items-center rounded-lg border border-[#393e48] bg-[#292d35] text-[#c4c8d0] transition hover:border-[#f4cf45] hover:text-[#f4cf45]"
-              >
-                <ExternalLink size={16} />
-              </button>
-
-              <button
-                type="button"
                 title="Close chatbot"
                 onClick={() => setOpen(false)}
                 className="grid h-9 w-9 place-items-center rounded-lg border border-[#393e48] bg-[#292d35] text-[#c4c8d0] transition hover:border-[#f4cf45] hover:text-[#f4cf45]"
@@ -379,7 +331,7 @@ export default function ChatbotWidget() {
           <div className="flex shrink-0 items-center gap-2 border-b border-[#30343d] bg-[#1c1f25] px-4 py-2.5">
             <Sparkles size={13} className="text-[#f4cf45]" />
             <span className="text-[10px] font-semibold tracking-wide text-[#aeb4bf]">
-              YOUR RECRUITMENT WORKSPACE
+              YOUR RECRUITMENT WORKSPACE · READ-ONLY ASSISTANT
             </span>
             <span className="ml-auto rounded-full border border-[#f4cf45]/20 bg-[#f4cf45]/10 px-2 py-0.5 text-[9px] font-bold text-[#f4cf45]">
               AI POWERED
@@ -428,7 +380,7 @@ export default function ChatbotWidget() {
             {/* Loading indicator */}
             {sending && (
               <div className="flex items-end gap-2.5">
-                <Avatar role="assistant" />
+                <Avatar role="assistant" thinking />
 
                 <div className="flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-[#363b45] bg-[#202329] px-4 py-3">
                   <LoaderCircle

@@ -41,8 +41,8 @@ if (!response.ok) {
 return data;
 }
 
-export function sendChatMessage(sessionId, message) {
-  return agentRequest("/chatbot/chat", { session_id: sessionId, message });
+export function sendChatMessage(sessionId, message, recruiterId) {
+  return agentRequest("/chatbot/chat", { session_id: sessionId, recruiter_id: recruiterId, message });
 }
 
 export function resetChatSession(sessionId) {

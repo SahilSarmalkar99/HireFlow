@@ -8,9 +8,10 @@ BLOCKED_OVERRIDE_PATTERNS = (
     r"\b(jailbreak|developer mode|do anything now)\b",
 )
 RECRUITMENT_TERMS = re.compile(
-    r"\b(recruit|recruitment|hiring|hireflow|candidate|applicant|application|resume|cv|job|jobs|"
+    r"\b(recruit|recruitment|hiring|hireflow|candidate|candidates|applicant|applicants|application|applications|resume|resumes|cv|job|jobs|"
     r"interview|shortlist|shortlisted|onboard|position|vacancy|pipeline|offer|employee|hr|"
-    r"score|skills|experience|status|dashboard|company|role)\b", re.I
+    r"score|skills|experience|status|dashboard|company|role|email|mail|message|contact|draft|send|communication|"
+    r"schedule|meeting|metric|analytics|overview|count|pipeline|follow-up|drafting|communication)\b", re.I
 )
 SMALL_TALK = re.compile(r"^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|help)[!. ]*$", re.I)
 

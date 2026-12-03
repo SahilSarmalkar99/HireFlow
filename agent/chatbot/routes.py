@@ -29,15 +29,8 @@ def chat(
     verify_agent_key(x_agent_api_key)
 
     try:
-        reply = generate_reply(
-            payload.session_id,
-            payload.message
-        )
-
-        return {
-            "session_id": payload.session_id,
-            "reply": reply
-        }
+        result = generate_reply(payload.session_id, payload.message, payload.recruiter_id)
+        return {"session_id": payload.session_id, **result}
 
     except ValueError as exc:
         raise HTTPException(

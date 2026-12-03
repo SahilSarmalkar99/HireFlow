@@ -9,6 +9,9 @@ import {
   AlertCircle,
   Sparkles,
   MessageCircle,
+  CheckCircle2,
+  XCircle,
+  ShieldCheck,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
@@ -28,7 +31,7 @@ const INITIAL_MESSAGE = {
 
 I can help with candidates, applications, job postings, hiring metrics and interview preparation.
 
-I can look up recruitment information. You stay in control of changes and interview invitations through the dashboard.
+I can retrieve live hiring data, search candidates and jobs, and prepare candidate emails. You review and approve every email before it is sent.
 
 What would you like to work on today?`,
 };
@@ -285,6 +288,8 @@ export default function ChatbotWidget() {
         {
           role: "assistant",
           content: reply,
+          pendingAction: data.pending_action || null,
+          actionStatus: data.pending_action?.status || null,
         },
       ]);
     } catch (err) {
@@ -296,6 +301,42 @@ export default function ChatbotWidget() {
     } finally {
       setSending(false);
       inputRef.current?.focus();
+    }
+  }
+
+  async function approveAction(actionId, messageIndex) {
+    if (sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const { data } = await api.post(`/chatbot/actions/${actionId}/approve`);
+      setMessages((current) => current.map((item, index) =>
+        index === messageIndex ? { ...item, actionStatus: "sent", actionMessage: data.message } : item
+      ));
+    } catch (err) {
+      const message = err.response?.data?.message || "Could not approve this action.";
+      setMessages((current) => current.map((item, index) =>
+        index === messageIndex ? { ...item, actionStatus: "failed", actionMessage: message } : item
+      ));
+      setError(message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function rejectAction(actionId, messageIndex) {
+    if (sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const { data } = await api.post(`/chatbot/actions/${actionId}/reject`);
+      setMessages((current) => current.map((item, index) =>
+        index === messageIndex ? { ...item, actionStatus: "rejected", actionMessage: data.message } : item
+      ));
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not reject this draft.");
+    } finally {
+      setSending(false);
     }
   }
 
@@ -428,7 +469,7 @@ export default function ChatbotWidget() {
             />
 
             <span className="text-[10px] font-semibold tracking-wide text-gray-600">
-              YOUR RECRUITMENT WORKSPACE · READ-ONLY ASSISTANT
+              RECRUITER AGENT · HUMAN APPROVAL FOR ACTIONS
             </span>
 
             <span className="ml-auto rounded-full border border-[#eadb9b] bg-[#fff8d9] px-2 py-0.5 text-[9px] font-bold text-[#80630b]">
@@ -481,9 +522,33 @@ export default function ChatbotWidget() {
                         {item.content}
                       </p>
                     ) : (
-                      <MessageContent
-                        content={item.content}
-                      />
+                      <>
+                        <MessageContent content={item.content} />
+                        {item.pendingAction && (
+                          <div className="mt-4 w-full min-w-0 rounded-xl border border-[#e6dcae] bg-[#fffdf4] p-3 text-left">
+                            <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[#435b4d]">
+                              <ShieldCheck size={15} />
+                              HUMAN APPROVAL REQUIRED
+                            </div>
+                            <p className="text-xs text-[#68746d]">To: <strong className="break-all text-[#263b35]">{item.pendingAction.recipient}</strong></p>
+                            <p className="mt-1 text-xs text-[#68746d]">Subject: <strong className="text-[#263b35]">{item.pendingAction.subject}</strong></p>
+                            <div className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#e7e9df] bg-white p-3 text-xs leading-5 text-[#39483f]">{item.pendingAction.body}</div>
+                            {item.actionStatus === "sent" ? (
+                              <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-700"><CheckCircle2 size={15}/>{item.actionMessage || "Email sent."}</p>
+                            ) : item.actionStatus === "rejected" ? (
+                              <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-500"><XCircle size={15}/>Draft rejected. Nothing was sent.</p>
+                            ) : item.actionStatus === "failed" ? (
+                              <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-rose-700"><AlertCircle size={15}/>{item.actionMessage || "Email delivery failed. Check the mail service before creating a new draft."}</p>
+                            ) : (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button type="button" disabled={sending} onClick={() => approveAction(item.pendingAction.id, index)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#2e5142] px-3 py-2 text-xs font-bold text-white hover:bg-[#263f34] disabled:opacity-50"><CheckCircle2 size={14}/> Approve &amp; Send</button>
+                                <button type="button" disabled={sending} onClick={() => rejectAction(item.pendingAction.id, index)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9dfda] bg-white px-3 py-2 text-xs font-semibold text-[#5b665f] hover:bg-[#f4f6f3] disabled:opacity-50"><XCircle size={14}/> Reject</button>
+                              </div>
+                            )}
+                            <p className="mt-2 text-[10px] leading-4 text-[#8b948e]">No email is sent until you approve. Verify the recipient and message before proceeding.</p>
+                          </div>
+                        )}
+                      </>
                     )}
 
                   </div>

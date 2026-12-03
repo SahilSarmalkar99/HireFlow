@@ -5,6 +5,7 @@ import { listApplications, rescheduleInterview, scheduleInterview, submitApplica
 import { requireAuth } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
 import { sendChatMessage, resetChatSession } from "../services/chatbotClient.js";
+import { approveChatAction, rejectChatAction } from "../controllers/chatbotActionController.js";
 
 const router = Router();
 const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
@@ -16,9 +17,12 @@ router.post("/chatbot/chat", requireAuth, chatLimiter, wrap(async (req, res) => 
   const { session_id, message } = req.body || {};
   if (typeof session_id !== "string" || session_id.length < 1 || session_id.length > 120) return res.status(400).json({ message: "Invalid chat session." });
   if (typeof message !== "string" || !message.trim() || message.length > 6000) return res.status(400).json({ message: "Message must contain 1–6000 characters." });
-  const scopedSession = `${String(req.user.id || req.user._id || req.user.email || "recruiter")}:${session_id}`;
-  res.json(await sendChatMessage(scopedSession, message.trim()));
+  const recruiterId = String(req.user.id || req.user._id || "");
+  const scopedSession = `${recruiterId}:${session_id}`;
+  res.json(await sendChatMessage(scopedSession, message.trim(), recruiterId));
 }));
+router.post("/chatbot/actions/:actionId/approve", requireAuth, chatLimiter, wrap(approveChatAction));
+router.post("/chatbot/actions/:actionId/reject", requireAuth, chatLimiter, wrap(rejectChatAction));
 router.post("/chatbot/reset", requireAuth, chatLimiter, wrap(async (req, res) => {
   const { session_id } = req.body || {};
   if (typeof session_id !== "string" || session_id.length < 1 || session_id.length > 120) return res.status(400).json({ message: "Invalid chat session." });

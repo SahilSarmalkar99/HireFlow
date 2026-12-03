@@ -219,3 +219,76 @@ button[aria-label="Open HireFlow assistant"] {
     border-radius: 16px !important;
   }
 }
+
+
+/* Consistent light form controls across recruiter and candidate portals */
+:root {
+  color-scheme: light;
+  --hf-forest: #2e5142;
+  --hf-forest-dark: #263b35;
+  --hf-yellow: #f4d64e;
+  --hf-border: #dce5de;
+  --hf-ink: #25372f;
+  --hf-muted: #78867e;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea,
+select {
+  color-scheme: light;
+  background-color: #fff !important;
+  color: var(--hf-ink) !important;
+  border-color: var(--hf-border) !important;
+}
+input::placeholder, textarea::placeholder { color: #9aa79f !important; opacity: 1; }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: #789b87 !important;
+  box-shadow: 0 0 0 3px rgba(91,133,108,.12) !important;
+}
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--hf-ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  color-scheme: light;
+}
+.hf-field {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--hf-border) !important;
+  border-radius: 11px;
+  background: #fff !important;
+  color: var(--hf-ink) !important;
+  padding: 12px 14px;
+  line-height: 1.45;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.hf-field:focus { border-color: #789b87 !important; box-shadow: 0 0 0 3px rgba(91,133,108,.12) !important; }
+.hf-table-field {
+  width: 100%;
+  min-width: 9rem;
+  border: 1px solid var(--hf-border) !important;
+  border-radius: 8px;
+  background: #fff !important;
+  color: var(--hf-ink) !important;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+.neo-brutal main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.neo-brutal main textarea,
+.neo-brutal main select {
+  background: #fff !important;
+  color: #25372f !important;
+  border-color: #dce5de !important;
+}
+.neo-brutal .hf-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.neo-brutal .hf-panel textarea,
+.neo-brutal .hf-panel select { background: #fff !important; color: #25372f !important; }
+.neo-brutal .hf-panel input::placeholder, .neo-brutal .hf-panel textarea::placeholder { color: #9aa79f !important; }
+.neo-brutal .candidate-form-section { border: 1px solid #e4eae5; border-radius: 16px; background: #fff; box-shadow: 0 5px 20px rgba(30,50,39,.045); }
+.neo-brutal .candidate-form-section h2 { color: #263b35 !important; }
+.neo-brutal .candidate-form-label { color: #405148; font-size: 13px; font-weight: 650; line-height: 1.45; }
+.neo-brutal .candidate-form-help { color: #849188; font-size: 11px; font-weight: 400; }
+@media (max-width: 640px) {
+  .hf-field { padding: 11px 12px; }
+  .hf-table-field { min-width: 8rem; }
+}

@@ -26,12 +26,19 @@ async function agentRequest(path, payload) {
   }
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(data.detail || data.message || "The AI assistant could not process this request.");
-    error.status = response.status >= 500 ? 502 : response.status;
+
+if (!response.ok) {
+    const error = new Error(
+        data.detail ||
+        data.message ||
+        "The AI assistant could not process this request."
+    );
+
+    error.status = response.status;
     throw error;
-  }
-  return data;
+}
+
+return data;
 }
 
 export function sendChatMessage(sessionId, message) {

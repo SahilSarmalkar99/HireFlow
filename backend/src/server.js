@@ -9,7 +9,8 @@ import routes from "./routes/index.js";
 import { startResumeCleanup } from "./services/cleanup.js";
 
 const app = express();
-if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+// Render deployment behind a reverse proxy
+app.set("trust proxy", 1);
 app.use(helmet());
 const allowedOrigins = (process.env.FRONTEND_URL || "https://hireflow-tau-five.vercel.app").split(",").map(origin => origin.trim()).filter(Boolean);
 app.use(cors({ origin: allowedOrigins, methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"] }));

@@ -1,1 +1,0 @@
-export default function Field({label,...props}){return <label className="block space-y-1.5"><span className="text-sm font-medium text-slate-700">{label}</span><input {...props} className={`w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 outline-none transition focus:border-brand focus:ring-4 focus:ring-violet-100 ${props.className||""}`}/></label>}

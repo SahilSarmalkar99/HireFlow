@@ -8,7 +8,8 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from app.config import settings
 from chatbot.state import ChatbotState
 from chatbot.tool.recruiter_tools import (
-    recruiter_overview, search_recruiter_candidates, search_recruiter_jobs, propose_candidate_email
+    recruiter_overview, search_recruiter_candidates, search_recruiter_jobs,
+    list_recent_applications, get_candidate_details, propose_candidate_email
 )
 
 SYSTEM_PROMPT = """You are HireFlow, the recruitment operations assistant inside an authenticated recruiter's workspace.
@@ -34,13 +35,18 @@ HUMAN APPROVAL:
 
 TOOL USE:
 - Use recruiter_overview for live hiring totals.
-- Use search_recruiter_candidates for candidate-specific questions and search_recruiter_jobs for job details.
+- Use list_recent_applications whenever the recruiter asks to list/show applicants or applications, or asks for recent applications.
+- Use get_candidate_details for a named candidate or the latest/recent candidate details.
+- Use search_recruiter_candidates for specific name/email/status searches and search_recruiter_jobs for job details.
 - Use propose_candidate_email only when the recruiter clearly asks to prepare a candidate email.
 - If a candidate name is ambiguous, ask for clarification rather than drafting to a guessed recipient.
 - Summarize tool results clearly, include relevant dates/statuses, and state when no records match.
 - Keep answers concise, practical and transparent about uncertainty."""
 checkpointer = MemorySaver()
-tools = [recruiter_overview, search_recruiter_candidates, search_recruiter_jobs, propose_candidate_email]
+tools = [
+    recruiter_overview, list_recent_applications, get_candidate_details,
+    search_recruiter_candidates, search_recruiter_jobs, propose_candidate_email
+]
 tool_node = ToolNode(tools, handle_tool_errors=True)
 llm = ChatGroq(
     api_key=settings.groq_api_key,

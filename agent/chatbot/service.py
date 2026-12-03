@@ -1,14 +1,98 @@
 """Recruiter-scoped chat service with bounded graph execution and HITL action retrieval."""
 from datetime import datetime, timezone
+import re
 from langchain_core.messages import HumanMessage
 from bson import ObjectId
 
 from chatbot.chatgraph import chatbot
 from chatbot.guardrails import guardrail_response
-from chatbot.tool.recruiter_tools import _db, _owner_id
+from chatbot.tool.recruiter_tools import (
+    _db, _owner_id, _recent_applications_data, _candidate_detail_data,
+)
 
 MAX_SESSION_LENGTH = 120
 
+
+
+def _normalized_intent_words(message: str) -> set[str]:
+    """Normalize common recruiter typos so simple requests still reach the right workflow."""
+    from difflib import get_close_matches
+    words = re.findall(r"[a-zA-Z]+", message.lower())
+    vocabulary = {
+        "applicant", "applicants", "application", "applications",
+        "candidate", "candidates", "recent", "latest", "list", "show",
+        "detail", "details", "profile", "all", "email", "job", "jobs",
+    }
+    normalized = set(words)
+    for word in words:
+        match = get_close_matches(word, vocabulary, n=1, cutoff=0.70)
+        if match:
+            normalized.add(match[0])
+    return normalized
+
+
+def _format_recent_applications(data: dict) -> str:
+    if not data.get("success"):
+        return data.get("message", "I couldn't retrieve applications right now.")
+    rows = data.get("applications", [])
+    if not rows:
+        return "There are no applications available for your recruiter account yet."
+    lines = [f"## Recent applications ({data.get('count', len(rows))})", "",
+             "| Candidate | Position | Status | AI score | Applied |",
+             "|---|---|---|---:|---|"]
+    for row in rows:
+        name = str(row.get("candidateName") or "Unknown").replace("|", "\\|")
+        job = str(row.get("jobTitle") or "—").replace("|", "\\|")
+        status = str(row.get("status") or "—").replace("|", "\\|")
+        score = row.get("score")
+        applied = row.get("createdAt")
+        if hasattr(applied, "strftime"):
+            applied = applied.strftime("%d %b %Y")
+        elif applied:
+            applied = str(applied)[:10]
+        else:
+            applied = "—"
+        lines.append(f"| {name} | {job} | {status} | {score if score is not None else '—'} | {applied} |")
+    lines += ["", "I retrieved these records from your live recruiter-scoped applications."]
+    return "\n".join(lines)
+
+
+def _format_candidate_details(data: dict) -> str:
+    if not data.get("success"):
+        return data.get("message", "I couldn't retrieve candidate details right now.")
+    candidate = data.get("candidate")
+    if not candidate:
+        return data.get("message", "No matching candidate was found.")
+    def value(key, default="Not available"):
+        result = candidate.get(key)
+        return str(result) if result not in (None, "") else default
+    created = candidate.get("createdAt")
+    if hasattr(created, "strftime"):
+        created = created.strftime("%d %b %Y, %I:%M %p")
+    interview = candidate.get("interviewAt")
+    if hasattr(interview, "strftime"):
+        interview = interview.strftime("%d %b %Y, %I:%M %p")
+    lines = [
+        f"## Candidate details: {value('candidateName')}",
+        f"- **Email:** {value('candidateEmail')}",
+        f"- **Phone:** {value('phone')}",
+        f"- **Applied for:** {value('jobTitle')}",
+        f"- **Company:** {value('company')}",
+        f"- **Application status:** {value('status')}",
+        f"- **AI score:** {value('score')}",
+        f"- **Applied on:** {created or 'Not available'}",
+        f"- **Interview:** {interview or 'Not scheduled'}",
+        f"- **Recruiter notes:** {value('recruiterNotes')}",
+    ]
+    analysis = candidate.get("analysis")
+    if isinstance(analysis, dict) and analysis:
+        lines += ["", "**Assessment**"]
+        for key, label in (("summary", "Summary"), ("experienceAssessment", "Experience"),
+                           ("matchedSkills", "Matched skills"), ("missingSkills", "Missing skills")):
+            if analysis.get(key):
+                lines.append(f"- **{label}:** {analysis[key]}")
+    lines += ["", "This is the latest matching application in your recruiter workspace."]
+    return "\n".join(lines)
 
 def generate_reply(session_id: str, message: str, recruiter_id: str) -> dict:
     if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > MAX_SESSION_LENGTH:
@@ -20,6 +104,19 @@ def generate_reply(session_id: str, message: str, recruiter_id: str) -> dict:
     guarded = guardrail_response(message)
     if guarded:
         return {"reply": guarded, "pending_action": None}
+
+    # Deterministic routing for frequent read intents: do not depend on the LLM
+    # deciding whether to call a tool for simple list/latest/detail requests.
+    words = _normalized_intent_words(message)
+    has_candidate_context = bool(words & {"candidate", "candidates", "applicant", "applicants", "application", "applications"})
+    asks_for_details = bool(words & {"detail", "details", "profile"}) or ("recent" in words and "candidate" in words and "list" not in words)
+    asks_for_list = bool(words & {"list", "all", "show", "display"}) and has_candidate_context
+    if has_candidate_context and asks_for_details:
+        data = _candidate_detail_data(recruiter_id)
+        return {"reply": _format_candidate_details(data), "pending_action": None}
+    if asks_for_list or (has_candidate_context and "recent" in words and "detail" not in words and "details" not in words):
+        data = _recent_applications_data(recruiter_id, 10)
+        return {"reply": _format_recent_applications(data), "pending_action": None}
 
     started_at = datetime.now(timezone.utc)
     config = {"configurable": {"thread_id": session_id}, "recursion_limit": 10}

@@ -24,7 +24,20 @@ def guardrail_response(message: str) -> str | None:
             "I can only help with HireFlow recruitment tasks. I can't change my operating "
             "rules or reveal private system information."
         )
-    if not RECRUITMENT_TERMS.search(message) and not SMALL_TALK.match(message.strip()):
+    # Be tolerant of minor typing mistakes in common recruitment terms
+    # (e.g. "applicatents", "candidte") instead of blocking a valid request.
+    from difflib import get_close_matches
+    tokens = re.findall(r"[a-zA-Z]+", message.lower())
+    fuzzy_recruitment_terms = {
+        "candidate", "candidates", "applicant", "applicants",
+        "application", "applications", "recruitment", "resume",
+        "interview", "job", "jobs", "hiring",
+    }
+    has_fuzzy_recruitment_term = any(
+        get_close_matches(token, fuzzy_recruitment_terms, n=1, cutoff=0.70)
+        for token in tokens
+    )
+    if not RECRUITMENT_TERMS.search(message) and not has_fuzzy_recruitment_term and not SMALL_TALK.match(message.strip()):
         return (
             "I'm HireFlow, your recruitment assistant. I can help with candidates, applications, "
             "job postings, hiring metrics and interview preparation."

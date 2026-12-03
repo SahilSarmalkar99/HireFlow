@@ -104,6 +104,87 @@ def search_recruiter_candidates(
         return json.dumps({"success": False, "message": "Candidate search failed. Try a narrower search."})
 
 
+
+def _recent_applications_data(recruiter_id: str, limit: int = 10) -> dict:
+    """Internal deterministic query used by tools and common list intents."""
+    if _db is None:
+        return {"success": False, "message": "Recruitment database is unavailable."}
+    pipeline = _owned_application_pipeline(recruiter_id)
+    if pipeline is None:
+        return {"success": False, "message": "Recruiter context is invalid."}
+    pipeline += [
+        {"$sort": {"createdAt": -1}},
+        {"$limit": max(1, min(int(limit or 10), 20))},
+        {"$project": {
+            "_id": 0, "candidateName": 1, "candidateEmail": 1, "phone": 1,
+            "status": 1, "score": 1, "createdAt": 1, "interviewAt": 1,
+            "jobTitle": "$_job.title", "company": "$_job.company"
+        }},
+    ]
+    try:
+        rows = list(_db.applications.aggregate(pipeline, maxTimeMS=5000))
+        return {"success": True, "count": len(rows), "applications": rows}
+    except Exception:
+        return {"success": False, "message": "Unable to retrieve recent applications."}
+
+
+def _candidate_detail_data(recruiter_id: str, candidate_name: str = "") -> dict:
+    """Return a safe, recruiter-scoped candidate application summary."""
+    if _db is None:
+        return {"success": False, "message": "Recruitment database is unavailable."}
+    pipeline = _owned_application_pipeline(recruiter_id)
+    if pipeline is None:
+        return {"success": False, "message": "Recruiter context is invalid."}
+    if candidate_name.strip():
+        term = re.escape(candidate_name.strip()[:100])
+        pipeline.append({"$match": {"$or": [
+            {"candidateName": {"$regex": term, "$options": "i"}},
+            {"candidateEmail": {"$regex": term, "$options": "i"}},
+        ]}})
+    pipeline += [
+        {"$sort": {"createdAt": -1}}, {"$limit": 1},
+        {"$project": {
+            "_id": 0, "candidateName": 1, "candidateEmail": 1, "phone": 1,
+            "status": 1, "score": 1, "createdAt": 1, "interviewAt": 1,
+            "interviewTimezone": 1, "meetingLink": 1, "recruiterNotes": 1,
+            "analysis": 1, "jobTitle": "$_job.title", "company": "$_job.company"
+        }},
+    ]
+    try:
+        rows = list(_db.applications.aggregate(pipeline, maxTimeMS=5000))
+        if not rows:
+            return {"success": True, "candidate": None, "message": "No matching candidate applications were found."}
+        row = rows[0]
+        # Keep analysis output concise and avoid returning arbitrary nested payloads.
+        analysis = row.get("analysis")
+        if isinstance(analysis, dict):
+            row["analysis"] = {
+                key: analysis.get(key) for key in ("summary", "matchedSkills", "missingSkills", "experienceAssessment")
+                if analysis.get(key) is not None
+            }
+        return {"success": True, "candidate": row}
+    except Exception:
+        return {"success": False, "message": "Unable to retrieve candidate details."}
+
+
+@tool
+def list_recent_applications(
+    limit: int = 10,
+    recruiter_id: Annotated[str, InjectedState("recruiter_id")] = "",
+) -> str:
+    """List the newest candidate applications for the authenticated recruiter. Use when the recruiter asks to show/list applicants, applications, all applicants, or recent applications. Returns names, job, status, score and application date."""
+    return json.dumps(_recent_applications_data(recruiter_id, limit), default=str, ensure_ascii=False)
+
+
+@tool
+def get_candidate_details(
+    candidate_name: str = "",
+    recruiter_id: Annotated[str, InjectedState("recruiter_id")] = "",
+) -> str:
+    """Get details for a named candidate, or the most recently received candidate when candidate_name is empty. Use for candidate profile/details/latest/recent candidate requests."""
+    return json.dumps(_candidate_detail_data(recruiter_id, candidate_name), default=str, ensure_ascii=False)
+
+
 @tool
 def search_recruiter_jobs(
     search: str = "",

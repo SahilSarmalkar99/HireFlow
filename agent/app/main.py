@@ -12,10 +12,10 @@ app = FastAPI(title="LangGraph Groq Recruitment Agent", version="1.1.0")
 # The chatbot widget runs in the recruiter's browser on the Vercel frontend.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in os.getenv("CHATBOT_CORS_ORIGINS", "*").split(",") if origin.strip()],
+    allow_origins=[origin.strip() for origin in os.getenv("CHATBOT_CORS_ORIGINS", "http://localhost:5173").split(",") if origin.strip()],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Agent-API-Key"],
 )
 app.include_router(chatbot_router)
 workflow = None
@@ -49,6 +49,6 @@ def analyze(payload: AnalyzeRequest, x_agent_api_key: str = Header(default="")):
         output = workflow.invoke(state)
         return output["result"]
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Analysis failed: {str(exc)[:300]}")
+        raise HTTPException(status_code=502, detail="Analysis failed. Please retry with a shorter resume or job description.")
 
 

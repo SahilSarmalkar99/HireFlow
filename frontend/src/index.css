@@ -3,125 +3,27 @@
 @tailwind components;
 @tailwind utilities;
 
-:root{font-family:'DM Sans',Inter,ui-sans-serif,system-ui,sans-serif;color:#f4f5f7;background:#101114;font-synthesis:none;text-rendering:optimizeLegibility}
+:root{font-family:'DM Sans',Inter,ui-sans-serif,system-ui,sans-serif;color:#202824;background:#f3f5f2;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}
 html{min-width:320px;scroll-behavior:smooth}
-body{margin:0;min-width:320px;min-height:100vh;background:#101114;color:#f4f5f7}
+body{margin:0;min-width:320px;min-height:100vh;background:#f3f5f2;color:#202824}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:not-allowed}
 #root{min-height:100vh}
 :focus-visible{outline:2px solid #f4cf45;outline-offset:3px}
 
-/* HireFlow dark workspace */
-.neo-brutal{min-height:100vh;background:#101114!important;color:#f4f5f7!important;color-scheme:dark}
-.neo-brutal aside.fixed{width:248px!important;padding:26px 18px!important;background:#17191e!important;border:0!important;border-right:1px solid #2a2d34!important;color:#f4f5f7!important;box-shadow:none!important;z-index:30}
-.neo-brutal aside.fixed>div:first-child{font-family:'Space Grotesk',sans-serif;font-size:22px!important;letter-spacing:-.7px}
-.neo-brutal aside.fixed>div:first-child span{background:#f4cf45!important;border:0!important;color:#171717!important;border-radius:13px!important}
-.neo-brutal aside.fixed>p{color:#777d89!important;margin-top:38px!important;font-size:10px!important;letter-spacing:.16em}
-.neo-brutal aside.fixed>button{width:100%;margin:3px 0;padding:12px 13px!important;border:1px solid transparent!important;border-radius:10px!important;color:#a9adb7!important;font-weight:600!important;transition:.2s}
-.neo-brutal aside.fixed>button:hover{background:#22252c!important;color:#fff!important}
-.neo-brutal aside.fixed>button[class*="border-2"]{background:#f4cf45!important;color:#151515!important;border:1px solid #f4cf45!important}
-.neo-brutal aside.fixed>div:last-child{background:#202329!important;border:1px solid #30343d!important;border-radius:14px!important;color:#fff!important;box-shadow:none!important}
-.neo-brutal aside.fixed>div:last-child button{color:#f4cf45!important}
-.neo-brutal main{min-width:0;min-height:100vh;background:#101114!important}
-.neo-brutal main>header{position:sticky;top:0;z-index:20;min-height:78px;padding:14px clamp(16px,3vw,38px)!important;background:rgba(20,22,27,.94)!important;border:0!important;border-bottom:1px solid #2a2d34!important;box-shadow:none!important;backdrop-filter:blur(16px)}
-.neo-brutal main>header p{color:#8e94a0!important;font-size:11px!important;letter-spacing:.06em}
-.neo-brutal main>header h1{font-family:'Space Grotesk',sans-serif;color:#f5f5f6!important;font-size:21px!important;font-weight:700}
-.neo-brutal main>header button:first-of-type{background:#f4cf45!important;color:#171717!important;border:0!important;border-radius:10px!important;padding:11px 15px!important;font-weight:700!important;box-shadow:none!important}
-.neo-brutal main>header button:last-of-type{background:#252830!important;color:#fff!important;border:1px solid #393d47!important}
-.neo-brutal main>.mx-auto{width:100%;max-width:1440px!important;padding:clamp(16px,3vw,38px)!important;padding-bottom:110px!important}
-.neo-brutal main h2,.neo-brutal main h3,.neo-brutal main h4{font-family:'Space Grotesk',sans-serif;color:#f4f5f7!important;letter-spacing:-.02em}
-.neo-brutal main h2.text-2xl{font-size:clamp(21px,2.4vw,28px)!important}
-.neo-brutal main .text-slate-500,.neo-brutal main .text-slate-400,.neo-brutal main .text-slate-600{color:#9ba1ad!important}
-.neo-brutal main .text-slate-700,.neo-brutal main .text-slate-800{color:#d9dce2!important}
-.neo-brutal main section,.neo-brutal main .rounded-2xl.bg-white,.neo-brutal main .rounded-2xl.border{background:#191c22!important;border:1px solid #2c3039!important;border-radius:16px!important;box-shadow:0 8px 28px rgba(0,0,0,.16)!important;color:#edf0f4}
-.neo-brutal main section{padding:clamp(16px,2vw,24px)!important}
-.neo-brutal main section>div:first-child h3,.neo-brutal main section>h3{font-size:17px!important}
-.neo-brutal main .shadow-soft{box-shadow:0 8px 28px rgba(0,0,0,.16)!important}
-.neo-brutal main .bg-white{background:#191c22!important}
-.neo-brutal main .border-slate-100,.neo-brutal main .border-slate-200,.neo-brutal main .border{border-color:#30343e!important}
-.neo-brutal main .bg-slate-50,.neo-brutal main .bg-slate-100{background:#23262e!important}
-.neo-brutal main .text-brand,.neo-brutal main .text-violet-600,.neo-brutal main .text-violet-700{color:#f4cf45!important}
-.neo-brutal main .bg-brand,.neo-brutal main .bg-violet-700{background:#f4cf45!important;color:#171717!important}
-.neo-brutal main input:not([type=checkbox]),.neo-brutal main textarea,.neo-brutal main select{width:100%;max-width:100%;min-width:0;background:#111318!important;color:#f4f5f7!important;border:1px solid #383d48!important;border-radius:10px!important;padding:11px 12px!important;outline:none!important}
-.neo-brutal main input::placeholder,.neo-brutal main textarea::placeholder{color:#777e8b!important}
-.neo-brutal main input:focus,.neo-brutal main textarea:focus,.neo-brutal main select:focus{border-color:#f4cf45!important;box-shadow:0 0 0 3px rgba(244,207,69,.12)!important}
+/* Layout rules retained from the old theme; visual styling is defined below. */
+.neo-brutal{min-height:100vh}
+.neo-brutal aside.fixed{width:248px!important;padding:26px 18px!important;z-index:30}
+.neo-brutal main{min-width:0;min-height:100vh}
+.neo-brutal main>header{position:sticky;top:0;z-index:20;min-height:78px;padding:14px clamp(16px,3vw,38px)!important;backdrop-filter:blur(16px)}
+.neo-brutal main>.mx-auto{width:100%;max-width:1500px!important;padding:clamp(16px,3vw,38px)!important;padding-bottom:110px!important}
 .neo-brutal main table{width:100%;border-collapse:collapse}
-.neo-brutal main th{color:#8c93a0!important;font-size:10px!important;letter-spacing:.12em;padding:12px 10px!important}
-.neo-brutal main td{color:#d9dce2!important;padding:14px 10px!important;border-color:#2c3039!important}
-.neo-brutal main tr{border-color:#2c3039!important}
-.neo-brutal main .rounded-full{border-radius:999px!important}
-.neo-brutal main .bg-emerald-50,.neo-brutal main .bg-emerald-100{background:#18372b!important;color:#8ce0b1!important}
-.neo-brutal main .bg-rose-50,.neo-brutal main .bg-red-50{background:#3b2227!important;color:#ffadb6!important}
-.neo-brutal main .bg-amber-50,.neo-brutal main .bg-amber-100{background:#3a321b!important;color:#f6d77c!important}
-.neo-brutal main .bg-violet-50,.neo-brutal main .bg-violet-100{background:#30283d!important;color:#d7baff!important}
-.neo-brutal main .bg-blue-50{background:#1e3044!important;color:#a7d3ff!important}
-.neo-brutal main button{transition:background .18s ease,border-color .18s ease,transform .18s ease}
-.neo-brutal main button:hover{filter:brightness(1.06)}
-.neo-brutal main button:active{transform:translateY(1px)}
-.neo-brutal .modal-backdrop,.neo-brutal .fixed.inset-0.z-30{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.76)!important;backdrop-filter:blur(8px);overflow-y:auto}
-.neo-brutal .modal-card,.neo-brutal .fixed.inset-0.z-30>div{width:min(100%,760px);max-height:calc(100dvh - 32px);overflow-y:auto;background:#191c22!important;border:1px solid #373c47!important;border-radius:18px!important;padding:clamp(16px,3vw,28px)!important;box-shadow:0 24px 80px rgba(0,0,0,.55)!important;color:#f4f5f7}
-.neo-brutal nav.fixed{background:#191c22!important;border:1px solid #353944!important;border-radius:16px!important;box-shadow:0 12px 36px rgba(0,0,0,.45)!important}
-.neo-brutal nav.fixed button{color:#aeb4bf!important}
-.neo-brutal nav.fixed button[class*="bg-[#b8f36b]"]{background:#f4cf45!important;color:#171717!important}
-.neo-brutal .hf-panel{background:#191c22!important;border:1px solid #30343e!important;border-radius:16px!important;box-shadow:0 10px 30px rgba(0,0,0,.18)!important}
-.neo-brutal .hf-button{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;border:1px solid #f4cf45!important;border-radius:10px!important;background:#f4cf45!important;color:#171717!important;font-weight:700;box-shadow:none!important;padding:.75rem 1rem;transition:.2s}
-.neo-brutal .hf-button:hover{transform:translateY(-1px);filter:brightness(1.05)}
-.neo-brutal .hf-chip{display:inline-flex;align-items:center;gap:.4rem;border:1px solid #454a55!important;border-radius:999px!important;background:#252932!important;color:#e5e7eb!important;padding:.4rem .75rem;font-size:.75rem;font-weight:700}
-.neo-brutal .hf-eyebrow{font-size:.7rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f4cf45}
-.neo-brutal [class*="bg-[#f7d84a]"]{background:#20242c!important;color:#f5f5f5!important}
-.neo-brutal [class*="bg-[#b8f36b]"]{background:#f4cf45!important;color:#171717!important}
-.neo-brutal .text-black{color:#f4f5f7!important}
-.neo-brutal .border-black{border-color:#343944!important}
-.neo-brutal .shadow-\[5px_5px_0_\#111\],.neo-brutal .shadow-\[7px_7px_0_\#111\]{box-shadow:0 10px 30px rgba(0,0,0,.25)!important}
+.neo-brutal .modal-backdrop,.neo-brutal .fixed.inset-0.z-30{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.neo-brutal .modal-card,.neo-brutal .fixed.inset-0.z-30>div{width:min(100%,760px);max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:18px!important;padding:clamp(16px,3vw,28px)!important}
 
-/* Candidate portal */
-.neo-brutal main .hf-panel.bg-white{background:#191c22!important}
-.neo-brutal main .hf-panel p,.neo-brutal main .hf-panel li{color:#d9dce2}
-.neo-brutal main .hf-panel .hf-chip{color:#f2f3f5}
-.neo-brutal .modal-card a,.neo-brutal main a{color:#f4cf45}
-.neo-brutal .modal-card .text-slate-500{color:#a4aab5!important}
-
-/* Chat assistant stays inside the viewport on phones and desktop */
-.chatbot-panel{position:fixed;right:24px;bottom:96px;z-index:80;width:min(420px,calc(100vw - 24px));height:min(680px,calc(100dvh - 120px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #3a3e48;border-radius:18px;background:#191c22;color:#f4f5f7;box-shadow:0 24px 70px rgba(0,0,0,.5)}
-.chatbot-panel header{flex-shrink:0;background:#22262e;border-bottom:1px solid #373c46;color:#fff}
-.chatbot-panel .chatbot-messages{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px}
-.chatbot-panel form{flex-shrink:0;border-top:1px solid #373c46;background:#191c22}
-.chatbot-panel input{min-width:0;background:#111318;color:#fff;border:1px solid #3a3f4b;border-radius:10px;padding:11px}
-.chatbot-panel .chatbot-bubble{max-width:88%;overflow-wrap:anywhere;word-break:break-word;border:1px solid #3b404b;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.55}
-.chatbot-panel .chatbot-bubble.user{margin-left:auto;background:#f4cf45;color:#171717;border-color:#f4cf45}
-.chatbot-panel .chatbot-bubble.assistant{background:#252932;color:#eef0f4}
-.chatbot-launcher{position:fixed;right:24px;bottom:24px;z-index:81;width:56px;height:56px;display:grid;place-items:center;border:0;border-radius:16px;background:#f4cf45;color:#171717;box-shadow:0 8px 28px rgba(0,0,0,.4)}
-@media(max-width:1023px){
- .neo-brutal main{margin-left:0!important}
- .neo-brutal aside.fixed{display:none!important}
-}
-@media(max-width:640px){
- .neo-brutal main>header{min-height:68px;padding:12px 14px!important}
- .neo-brutal main>header h1{font-size:18px!important}
- .neo-brutal main>header button:first-of-type{padding:9px 10px!important;font-size:12px!important}
- .neo-brutal main>.mx-auto{padding:14px 12px 112px!important;gap:18px!important}
- .neo-brutal main section{padding:15px!important;border-radius:13px!important}
- .neo-brutal main .grid{min-width:0}
- .neo-brutal main table{min-width:650px}
- .neo-brutal .fixed.inset-0.z-30,.neo-brutal .modal-backdrop{align-items:flex-start;padding:8px}
- .neo-brutal .modal-card,.neo-brutal .fixed.inset-0.z-30>div{max-height:calc(100dvh - 16px);padding:16px!important;border-radius:14px!important}
- .neo-brutal nav.fixed{left:10px!important;right:10px!important;bottom:10px!important}
- .chatbot-panel{right:8px;bottom:76px;width:calc(100vw - 16px);height:calc(100dvh - 92px);max-height:720px;border-radius:16px}
- .chatbot-launcher{right:14px;bottom:82px;width:52px;height:52px}
-}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-.neo-brutal input:not([type=checkbox]):not([type=radio]),.neo-brutal textarea,.neo-brutal select{max-width:100%;min-width:0;background:#111318!important;color:#f4f5f7!important;border:1px solid #383d48!important;border-radius:10px!important}
-.neo-brutal input::placeholder,.neo-brutal textarea::placeholder{color:#777e8b!important}
-.neo-brutal .hf-panel h1,.neo-brutal .hf-panel h2,.neo-brutal .hf-panel h3{color:#f4f5f7!important}
-.neo-brutal .hf-panel .text-slate-500,.neo-brutal .hf-panel .text-slate-600,.neo-brutal .hf-panel .text-slate-700{color:#aeb4bf!important}
-.chatbot-panel header button{display:grid;place-items:center;width:36px;height:36px;border:1px solid #414653;border-radius:9px;background:#2a2e37;color:#e9ebef}
-.chatbot-panel form button{display:grid;place-items:center;width:44px;flex:0 0 44px;border:0;border-radius:10px;background:#f4cf45;color:#171717}
-.chatbot-panel footer{flex-shrink:0;color:#858c99;background:#191c22}
-@media(max-width:420px){.chatbot-panel header{padding:11px}.chatbot-panel .chatbot-messages{padding:11px}.chatbot-panel .chatbot-bubble{max-width:94%;font-size:12px}.chatbot-panel header button{width:32px;height:32px}}
-
-
+/* HireFlow light CRM theme */
 /* HireFlow CRM refresh — preserves the existing component tree and routes. */
 .neo-brutal{background:#f3f5f2!important;color:#202824!important;color-scheme:light}
 .neo-brutal aside.fixed{background:#263b35!important;border-right:1px solid #314941!important;color:#f4f7f4!important;box-shadow:8px 0 28px rgba(20,35,29,.06)!important}
@@ -174,9 +76,6 @@ button:disabled{cursor:not-allowed}
 .neo-brutal .text-black{color:#26372f!important}
 .neo-brutal .border-black{border-color:#dfe7e0!important}
 .neo-brutal .shadow-\[5px_5px_0_\#111\],.neo-brutal .shadow-\[7px_7px_0_\#111\]{box-shadow:0 8px 24px rgba(30,50,39,.1)!important}
-.neo-brutal .chatbot-panel{background:#1e2824!important;border:1px solid #40564b!important;box-shadow:0 24px 70px rgba(20,35,28,.3)!important}
-.neo-brutal .chatbot-panel header{background:#293a32!important;border-color:#40564b!important}
-.neo-brutal .chatbot-launcher{background:#f4d64e!important;color:#24352e!important;border:1px solid #e6c53d!important}
 @media(max-width:640px){.neo-brutal main>.mx-auto{padding:14px 12px 112px!important}.neo-brutal aside.fixed{display:none!important}}
 .mascot-thinking{animation:mascot-think 1.2s ease-in-out infinite alternate}
 @keyframes mascot-think{from{transform:translateY(1px) rotate(-3deg);filter:saturate(.8)}to{transform:translateY(-2px) rotate(3deg);filter:saturate(1.1)}}
@@ -184,6 +83,7 @@ button:disabled{cursor:not-allowed}
 .neo-brutal .candidate-review-modal{width:min(100%,1100px)!important;max-width:1100px!important}
 @media(max-width:760px){.neo-brutal .candidate-review-modal{width:100%!important;max-width:100%!important}.neo-brutal .candidate-review-grid{grid-template-columns:minmax(0,1fr)!important}}
 
+/* HireFlow AI chatbot (matches ChatbotWidget.jsx) */
 /* =========================================
    HIREFLOW CHATBOT - LIGHT THEME
 ========================================= */

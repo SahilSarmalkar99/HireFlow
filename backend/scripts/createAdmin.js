@@ -1,18 +1,18 @@
 import "dotenv/config";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import User from "../src/models/User.js";
+import { hashPassword } from "../src/utils/password.js";
 
 const rl = readline.createInterface({ input, output });
 try {
   await mongoose.connect(process.env.MONGO_URI);
   const name = await rl.question("Admin name: ");
   const email = (await rl.question("Admin email: ")).trim().toLowerCase();
-  const password = await rl.question("Admin password (min 12 characters): ");
-  if (!name || !email.includes("@") || password.length < 12) throw new Error("Enter a name, valid email and password of at least 12 characters.");
-  const passwordHash = await bcrypt.hash(password, 12);
+  const password = await rl.question("Admin password: ");
+  if (!name || !email.includes("@") || !password) throw new Error("Enter a name, valid email and non-empty password.");
+  const passwordHash = await hashPassword(password);
   await User.findOneAndUpdate({ email }, { name, email, passwordHash, role: "admin" }, { upsert: true, new: true });
   console.log("Admin account ready.");
 } catch (err) {

@@ -40,8 +40,8 @@ button:disabled{cursor:not-allowed}
 .neo-brutal main>header{background:rgba(255,255,255,.94)!important;border-bottom:1px solid #e5eae5!important;box-shadow:0 4px 18px rgba(28,45,36,.035)!important}
 .neo-brutal main>header p{color:#87948d!important}
 .neo-brutal main>header h1{color:#23352d!important}
-.neo-brutal main>header button:first-of-type{background:#f4d64e!important;color:#24352e!important;border:1px solid #e6c53d!important}
-.neo-brutal main>header button:last-of-type{background:#fff!important;color:#41564b!important;border:1px solid #dce5de!important}
+.neo-brutal main>header button:first-of-type{background:#fff!important;color:#263b35!important;border:1px solid #dce5de!important}
+.neo-brutal main>header button:nth-of-type(2){background:#f4d64e!important;color:#24352e!important;border:1px solid #e6c53d!important}
 .neo-brutal main>.mx-auto{max-width:1500px!important}
 .neo-brutal main h2,.neo-brutal main h3,.neo-brutal main h4{color:#25372f!important}
 .neo-brutal main .text-slate-500,.neo-brutal main .text-slate-400,.neo-brutal main .text-slate-600{color:#748279!important}

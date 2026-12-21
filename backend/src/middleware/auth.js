@@ -9,3 +9,11 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ message: "Invalid or expired session" });
   }
 }
+
+
+export function requireAdmin(req, res, next) {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Administrator access is required." });
+  }
+  next();
+}

@@ -1,8 +1,10 @@
 import { Router } from "express";
-import { login, me } from "../controllers/authController.js";
-import { requireAuth } from "../middleware/auth.js";
+import { createUser, listUsers, login, me } from "../controllers/authController.js";
+import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 const router = Router();
 router.post("/login", asyncHandler(login));
 router.get("/me", requireAuth, asyncHandler(me));
+router.get("/users", requireAuth, requireAdmin, asyncHandler(listUsers));
+router.post("/users", requireAuth, requireAdmin, asyncHandler(createUser));
 export default router;

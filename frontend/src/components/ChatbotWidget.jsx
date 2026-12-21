@@ -8,7 +8,6 @@ import {
   User,
   AlertCircle,
   Sparkles,
-  MessageCircle,
   CheckCircle2,
   XCircle,
   ShieldCheck,
@@ -206,8 +205,7 @@ function Avatar({ role }) {
 // MAIN CHATBOT COMPONENT
 // --------------------------------------------------
 
-export default function ChatbotWidget() {
-  const [open, setOpen] = useState(false);
+export default function ChatbotWidget({ open, onClose }) {
 
   const [messages, setMessages] = useState([
     INITIAL_MESSAGE,
@@ -375,31 +373,12 @@ export default function ChatbotWidget() {
 
   return (
     <>
-      {/* FLOATING LAUNCHER */}
-
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={
-          open
-            ? "Close HireFlow assistant"
-            : "Open HireFlow assistant"
-        }
-        className="fixed bottom-6 right-6 z-[81] grid h-14 w-14 place-items-center rounded-2xl border border-[#e4c33c] bg-[#f5d84e] text-[#1e2632] shadow-[0_6px_22px_rgba(30,38,50,0.18)] transition-all duration-200 hover:-translate-y-1 hover:bg-[#ebce37] hover:shadow-lg active:translate-y-0 sm:bottom-7 sm:right-7 sm:h-16 sm:w-16"
-      >
-        {open ? (
-          <X size={25} />
-        ) : (
-          <MessageCircle size={27} />
-        )}
-      </button>
-
       {/* CHAT WINDOW */}
 
-      {open && (
-        <section
+      <section
           aria-label="HireFlow AI chat"
-          className="fixed bottom-24 right-3 z-[80] flex h-[min(680px,calc(100dvh-120px))] w-[calc(100vw-24px)] max-w-[440px] flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white text-[#1e2632] shadow-[0_18px_60px_rgba(30,38,50,0.15)] sm:bottom-28 sm:right-7 sm:w-[440px]"
+          aria-hidden={!open}
+          className={`fixed inset-y-0 right-0 z-[80] flex h-dvh w-full max-w-[480px] flex-col overflow-hidden border-l border-[#e5e7eb] bg-white text-[#1e2632] shadow-[-18px_0_60px_rgba(30,38,50,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "translate-x-0" : "translate-x-full pointer-events-none"}`}
         >
 
           {/* HEADER */}
@@ -450,7 +429,7 @@ export default function ChatbotWidget() {
               <button
                 type="button"
                 title="Close chatbot"
-                onClick={() => setOpen(false)}
+                onClick={onClose}
                 className="grid h-9 w-9 place-items-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100"
               >
                 <X size={18} />
@@ -662,7 +641,6 @@ export default function ChatbotWidget() {
           </form>
 
         </section>
-      )}
     </>
   );
 }

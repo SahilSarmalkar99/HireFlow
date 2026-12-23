@@ -9,8 +9,8 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 
 const app = express();
 app.use(helmet());
-// app.use(cors({ origin: (process.env.CLIENT_URL || "http://localhost:5173").split(",").map(x => x.trim()), credentials: true }));
-app.use(cors({ origin: (process.env.CLIENT_URL || "https://hireflow-tau-five.vercel.app").split(",").map(x => x.trim()), credentials: true }));
+app.use(cors({ origin: (process.env.CLIENT_URL || "http://localhost:5173").split(",").map(x => x.trim()), credentials: true }));
+// app.use(cors({ origin: (process.env.CLIENT_URL || "https://hireflow-tau-five.vercel.app").split(",").map(x => x.trim()), credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 200, standardHeaders: "draft-7", legacyHeaders: false }));
 app.get("/api/health", (req, res) => res.json({ status: "ok", service: "recruitment-api" }));

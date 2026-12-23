@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+
+.venv/
+.venv-workers/
+.test-pyodide/
+venv/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+# Cloudflare Wrangler local cache
+.wrangler/

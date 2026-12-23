@@ -155,7 +155,10 @@ export function getInitialFormData(formType) {
       else data[field.name] = "";
     }
     for (const table of section.tables || []) {
-      data[table.name] = table.rows.map(() => Object.fromEntries(table.columns.map((column) => [column, ""])));
+      data[table.name] = table.rows.map(() => Object.fromEntries(table.columns.map((column) => [
+        column,
+        table.name === "jobAcceptanceCriteria" && column === "Criteria weight (points)" ? 20 : ""
+      ])));
     }
   }
   return data;

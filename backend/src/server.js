@@ -12,8 +12,8 @@ const app = express();
 // Render deployment behind a reverse proxy
 app.set("trust proxy", 1);
 app.use(helmet());
-// const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173").split(",").map(origin => origin.trim()).filter(Boolean);
-const allowedOrigins = (process.env.FRONTEND_URL || "https://hireflow-tau-five.vercel.app").split(",").map(origin => origin.trim()).filter(Boolean);
+const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173").split(",").map(origin => origin.trim()).filter(Boolean);
+// const allowedOrigins = (process.env.FRONTEND_URL || "https://hireflow-tau-five.vercel.app").split(",").map(origin => origin.trim()).filter(Boolean);
 app.use(cors({ origin: allowedOrigins, methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"] }));
 app.use(express.json({ limit: "1mb" }));
 app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 200, standardHeaders: "draft-7", legacyHeaders: false }));

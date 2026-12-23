@@ -7,5 +7,7 @@ router.get("/", asyncHandler(listJobs));
 router.get("/:id", asyncHandler(getJob));
 router.post("/", requireAuth, asyncHandler(createJob));
 router.put("/:id", requireAuth, asyncHandler(updateJob));
+// PATCH is used by the recruiter dashboard when editing an existing job.
+router.patch("/:id", requireAuth, asyncHandler(updateJob));
 router.delete("/:id", requireAuth, asyncHandler(deleteJob));
 export default router;

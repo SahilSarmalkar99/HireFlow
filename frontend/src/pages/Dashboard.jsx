@@ -57,7 +57,7 @@ export default function Dashboard() {
     e.preventDefault();
     const payload = { ...jobForm, requiredSkills: jobForm.requiredSkills.split(",").map(x => x.trim()).filter(Boolean) };
     try {
-      if (editingJobId) await api.put(`/jobs/${editingJobId}`, payload);
+      if (editingJobId) await api.patch(`/jobs/${editingJobId}`, payload);
       else await api.post("/jobs", payload);
       setShowJob(false); setEditingJobId(null); setJobForm(emptyJob); await load();
     } catch (e) { setError(e.response?.data?.message || (editingJobId ? "Could not update job" : "Could not create job")); }

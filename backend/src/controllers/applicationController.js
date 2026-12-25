@@ -261,6 +261,8 @@ function normalizeTimezone(value) {
   // Accept common labels users may enter instead of an IANA timezone ID.
   const aliases = {
     IST: "Asia/Kolkata",
+    "ASIA/MUMBAI": "Asia/Kolkata",
+    "MUMBAI": "Asia/Kolkata",
     "INDIA STANDARD TIME": "Asia/Kolkata",
     "INDIAN STANDARD TIME": "Asia/Kolkata",
     "GMT+5:30": "Asia/Kolkata",

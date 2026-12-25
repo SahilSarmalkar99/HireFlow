@@ -71,57 +71,65 @@ export async function submitApplication(req, res) {
   if (String(formData.name || "").trim() !== candidateName.trim() || String(formData.email || "").trim().toLowerCase() !== candidateEmail.trim().toLowerCase()) {
     return res.status(400).json({ message: "Candidate name or email is missing from the application form" });
   }
-  const requiredAnswers = ["name", "email", "mobileNumber", "signature", "declarationName", "declarationDate"];
-  if (formType === "professional") requiredAnswers.push("positionAppliedFor");
-  const missingAnswer = requiredAnswers.find(key => !String(formData[key] || "").trim());
-  if (missingAnswer) return res.status(400).json({ message: `Please complete the required application field: ${missingAnswer}` });
-  if (formType === "professional") {
-    const missing = (label, value) => !String(value ?? "").trim()
-      ? `Please complete "${label}". Enter N/A or - if it does not apply.`
-      : null;
-    const professionalFields = [
-      ["gender", "Gender"], ["dateSubmitted", "Date submitted"], ["positionAppliedFor", "Position applied for"],
-      ["dateOfBirth", "Date of birth"], ["referenceSource", "Reference source"], ["homeContact", "Home contact number"],
-      ["currentAddress", "Current address"], ["graduationQualification", "Graduation qualification"],
-      ["pgQualificationName", "PG qualification"], ["experienceType", "Experience category"],
-      ["otherOccupation", "Other occupation / work"], ["otherCourses", "Other courses / degree"],
-      ["otherFirmsText", "Other firms applied to"], ["minimumYearlySalary", "Minimum yearly salary"],
-      ["professionalVision", "Professional vision"], ["questionsForUs", "Questions for us"],
-      ["signature", "Signature"], ["declarationName", "Declaration name"], ["declarationDate", "Declaration date"]
-    ];
-    for (const [key, label] of professionalFields) {
-      const error = missing(label, formData[key]);
-      if (error) return res.status(400).json({ message: error });
+  const formDefinitions = {
+    article_oom: {
+      fields: ["name", "gender", "dateSubmitted", "age", "dateOfBirth", "referenceSource", "mobileNumber", "homeContact", "email", "currentAddress", "permanentAddress", "willingToRelocate", "relocationDate", "relocationPlace", "otherOccupation", "coachingClasses", "icitss", "outstationAssignments", "transferIndustrialTraining", "otherLeave", "expectedStipend", "otherFirms", "signature", "declarationName", "declarationDate"],
+      tables: {
+        education: { rows: 3, columns: ["Year of passing", "University name", "Percentage obtained"], label: "Education qualification" },
+        family: { rows: 4, columns: ["Name", "Occupation", "Organization name", "Designation", "Age"], label: "Family details" },
+        otherCourses: { rows: 6, columns: ["F.Y. B.Com (Sem I & II)", "S.Y. B.Com (Sem III & IV)", "T.Y. B.Com (Sem V & VI)", "Any other course (CS, ICWA etc.)"], label: "Other courses" }
+      }
+    },
+    article_standard: {
+      fields: ["name", "gender", "dateSubmitted", "age", "dateOfBirth", "referenceSource", "mobileNumber", "homeContact", "email", "currentAddress", "permanentAddress", "expectedStipend", "otherOccupation", "coachingClasses", "icitss", "outstationAssignments", "transferIndustrialTraining", "otherLeave", "otherFirms", "signature", "declarationName", "declarationDate"],
+      tables: {
+        education: { rows: 3, columns: ["Year of passing", "University name", "Percentage obtained"], label: "Education qualification" },
+        family: { rows: 4, columns: ["Name", "Occupation", "Organization name", "Designation", "Age"], label: "Family details" },
+        otherCourses: { rows: 5, columns: ["F.Y. B.Com (Sem I & II)", "S.Y. B.Com (Sem III & IV)", "T.Y. B.Com (Sem V & VI)", "Any other course (CS, ICWA etc.)"], label: "Other courses" }
+      }
+    },
+    professional: {
+      fields: ["name", "gender", "dateSubmitted", "positionAppliedFor", "dateOfBirth", "referenceSource", "mobileNumber", "homeContact", "email", "currentAddress", "graduationQualification", "pgQualificationName", "experienceType", "otherOccupation", "otherCourses", "otherFirmsText", "minimumYearlySalary", "professionalVision", "questionsForUs", "declarationDate", "signature", "declarationName"],
+      tables: {
+        education: { rows: 3, columns: ["Year of passing", "University name", "Percentage obtained"], label: "Standard education details" },
+        postGraduation: { rows: 1, columns: ["Year of passing", "University name", "Percentage obtained"], label: "PG qualification details" },
+        family: { rows: 5, columns: ["Name", "Occupation", "Organization name", "Designation", "Age"], label: "Family details" },
+        jobAcceptanceCriteria: { rows: 5, columns: ["Job acceptance criteria", "Criteria weight (points)"], label: "Job acceptance criteria" },
+        experience: { rows: 15, columns: ["Current job", "Previous job 1", "Previous job 2", "Previous job 3"], label: "Relevant experience" },
+        references: { rows: 2, columns: ["Name", "Contact number", "Current organization", "Position / designation / role"], label: "Reporting manager references" }
+      }
     }
+  };
+  const definition = formDefinitions[formType];
+  const missing = (label, value) => !String(value ?? "").trim()
+    ? `Please complete "${label}". Enter N/A or - if it does not apply.`
+    : null;
+  for (const key of definition.fields) {
+    const value = formData[key];
+    const isList = key === "otherFirms";
+    const isMissing = isList ? !Array.isArray(value) || value.some(item => !String(item ?? "").trim()) : !String(value ?? "").trim();
+    if (isMissing) return res.status(400).json({ message: `Please complete the required application field: ${key}. Enter N/A or - if it does not apply.` });
+  }
+  for (const [tableName, table] of Object.entries(definition.tables)) {
+    if (tableName === "experience" || tableName === "references") {
+      if (formData.experienceType !== "Experienced") continue;
+    }
+    const rows = formData[tableName];
+    if (!Array.isArray(rows) || rows.length !== table.rows) {
+      return res.status(400).json({ message: `Please complete the ${table.label} table.` });
+    }
+    for (let rowIndex = 0; rowIndex < table.rows; rowIndex += 1) {
+      for (const column of table.columns) {
+        const error = missing(`${table.label} — row ${rowIndex + 1}, ${column}`, rows[rowIndex]?.[column]);
+        if (error) return res.status(400).json({ message: error });
+      }
+    }
+  }
+  if (formType === "professional") {
     if (!["Fresher", "Experienced"].includes(formData.experienceType)) {
       return res.status(400).json({ message: "Please select Fresher or Experienced." });
     }
-
-    const requiredTables = ["education", "postGraduation", "family", "jobAcceptanceCriteria"];
-    if (formData.experienceType === "Experienced") requiredTables.push("experience", "references");
-    const tableDefinitions = {
-      education: { rows: ["10th (SSC)", "12th (HSC)", "Graduation"], columns: ["Year of passing", "University name", "Percentage obtained"], label: "Standard education details" },
-      postGraduation: { rows: ["PG qualification"], columns: ["Year of passing", "University name", "Percentage obtained"], label: "PG qualification details" },
-      experience: { rows: ["Organization name", "Designation", "Date of joining (DDMMYYYY)", "Date of leaving (DDMMYYYY)", "Started with salary at", "Current salary / left at what salary", "Paid leaves if any", "Bonus / incentive", "Working days and time", "Organization type", "Size of organization", "Whom you report to", "Who reports to you", "Notice period", "Reason for leaving"], columns: ["Current job", "Previous job 1", "Previous job 2", "Previous job 3"], label: "Relevant experience" },
-      references: { rows: ["Reporting manager 1", "Reporting manager 2"], columns: ["Name", "Contact number", "Current organization", "Position / designation / role"], label: "Reporting manager references" },
-      family: { rows: ["Mother", "Father", "Brother", "Sister", "Husband / Wife"], columns: ["Name", "Occupation", "Organization name", "Designation", "Age"], label: "Family details" },
-      jobAcceptanceCriteria: { rows: ["Priority 1", "Priority 2", "Priority 3", "Priority 4", "Priority 5"], columns: ["Job acceptance criteria", "Criteria weight (points)"], label: "Job acceptance criteria" }
-    };
-    for (const tableName of requiredTables) {
-      const definition = tableDefinitions[tableName];
-      const rows = formData[tableName];
-      if (!Array.isArray(rows) || rows.length !== definition.rows.length) {
-        return res.status(400).json({ message: `Please complete the ${definition.label} table.` });
-      }
-      for (let rowIndex = 0; rowIndex < definition.rows.length; rowIndex += 1) {
-        for (const column of definition.columns) {
-          const error = missing(`${definition.label} — ${definition.rows[rowIndex]}, ${column}`, rows[rowIndex]?.[column]);
-          if (error) return res.status(400).json({ message: error });
-        }
-      }
-    }
-    const criteriaRows = formData.jobAcceptanceCriteria || [];
-    const weights = criteriaRows.map(row => Number(row?.["Criteria weight (points)"]));
+    const weights = (formData.jobAcceptanceCriteria || []).map(row => Number(row?.["Criteria weight (points)"]));
     if (weights.some(weight => !Number.isInteger(weight) || weight < 0 || weight > 100)) {
       return res.status(400).json({ message: "Each job acceptance criteria weight must be a whole number from 0 to 100." });
     }

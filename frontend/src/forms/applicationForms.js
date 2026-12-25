@@ -128,8 +128,8 @@ export const APPLICATION_FORMS = {
         { name: "otherOccupation", label: "A. Do you intend to engage in any other occupation / work except the job applied for? (details)", type: "textarea", wide: true },
         { name: "otherCourses", label: "B. Are you pursuing / intending to pursue any other course / degree at present? (details)", type: "textarea", wide: true }
       ]},
-      { title: "Personal assessment", tables: [
-        { name: "jobAcceptanceCriteria", label: "Job acceptance criteria (descending order of importance; total 100 points)", columns: ["Job acceptance criteria", "Criteria weight (points)"], numericColumns: ["Criteria weight (points)"], totalColumn: "Criteria weight (points)", requiredTotal: 100, rows: ["Priority 1", "Priority 2", "Priority 3", "Priority 4", "Priority 5"] }
+      { title: "13. Personal Assessment", tables: [
+        { name: "jobAcceptanceCriteria", label: "A. What criteria will you use to decide whether you will accept our job offer?", description: "It is important that we know your job acceptance criteria so that we can provide you with relevant information in each of these areas. List them in descending order of importance. Typical criteria include pay, benefits, schedule, development opportunities, promotional opportunities, job responsibilities, resources, management style, etc.", note: "Please assign points to each of your job acceptance criteria. The total should equal 100 points.", hideRowLabels: true, columns: ["Job acceptance criteria", "Criteria weight (points)"], numericColumns: ["Criteria weight (points)"], totalColumn: "Criteria weight (points)", requiredTotal: 100, rows: ["", "", "", "", ""] }
       ], fieldsAfterTables: [
         { name: "otherFirmsText", label: "B. Other firms applied to recently (descending order of interest)", type: "textarea", wide: true },
         { name: "minimumYearlySalary", label: "C. Minimum starting yearly salary acceptable for this position", type: "number", min: 0 }
@@ -159,7 +159,7 @@ export function getInitialFormData(formType) {
     for (const table of section.tables || []) {
       data[table.name] = table.rows.map(() => Object.fromEntries(table.columns.map((column) => [
         column,
-        table.name === "jobAcceptanceCriteria" && column === "Criteria weight (points)" ? 20 : ""
+        ""
       ])));
     }
   }

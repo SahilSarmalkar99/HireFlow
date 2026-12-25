@@ -1,7 +1,7 @@
 import Candidate from "../models/Candidate.js";
 import Job from "../models/Job.js";
 import { AppError } from "../utils/AppError.js";
-import { uploadResume } from "../services/imagekitService.js";
+import { uploadResume, deleteResume } from "../services/imagekitService.js";
 import { evaluateResume } from "../services/agentClient.js";
 import { sendHighMatchAlert, sendInterviewInvite } from "../services/mailer.js";
 
@@ -118,4 +118,23 @@ export async function scheduleInterview(req, res) {
   await candidate.save();
   await sendInterviewInvite(candidate, candidate.job);
   res.json({ message: "Interview scheduled and invitation email attempted.", candidate });
+}
+
+
+export async function deleteCandidate(req, res) {
+  const candidate = await Candidate.findById(req.params.id);
+  if (!candidate) throw new AppError("Candidate not found.", 404);
+
+  await Candidate.findByIdAndDelete(candidate._id);
+
+  // Best-effort removal of the associated private resume from ImageKit.
+  if (candidate.resume?.fileId) {
+    try {
+      await deleteResume(candidate.resume.fileId);
+    } catch (error) {
+      console.error("Candidate deleted, but resume cleanup failed:", error.message);
+    }
+  }
+
+  res.json({ message: "Candidate deleted successfully.", id: String(candidate._id) });
 }

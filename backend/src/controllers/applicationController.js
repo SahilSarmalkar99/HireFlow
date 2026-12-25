@@ -76,8 +76,56 @@ export async function submitApplication(req, res) {
   const missingAnswer = requiredAnswers.find(key => !String(formData[key] || "").trim());
   if (missingAnswer) return res.status(400).json({ message: `Please complete the required application field: ${missingAnswer}` });
   if (formType === "professional") {
-    const criteriaRows = Array.isArray(formData.jobAcceptanceCriteria) ? formData.jobAcceptanceCriteria : [];
-    const totalPoints = criteriaRows.reduce((sum, row) => sum + (Number(row?.["Criteria weight (points)"]) || 0), 0);
+    const missing = (label, value) => !String(value ?? "").trim()
+      ? `Please complete "${label}". Enter N/A or - if it does not apply.`
+      : null;
+    const professionalFields = [
+      ["gender", "Gender"], ["dateSubmitted", "Date submitted"], ["positionAppliedFor", "Position applied for"],
+      ["dateOfBirth", "Date of birth"], ["referenceSource", "Reference source"], ["homeContact", "Home contact number"],
+      ["currentAddress", "Current address"], ["graduationQualification", "Graduation qualification"],
+      ["pgQualificationName", "PG qualification"], ["experienceType", "Experience category"],
+      ["otherOccupation", "Other occupation / work"], ["otherCourses", "Other courses / degree"],
+      ["otherFirmsText", "Other firms applied to"], ["minimumYearlySalary", "Minimum yearly salary"],
+      ["professionalVision", "Professional vision"], ["questionsForUs", "Questions for us"],
+      ["signature", "Signature"], ["declarationName", "Declaration name"], ["declarationDate", "Declaration date"]
+    ];
+    for (const [key, label] of professionalFields) {
+      const error = missing(label, formData[key]);
+      if (error) return res.status(400).json({ message: error });
+    }
+    if (!["Fresher", "Experienced"].includes(formData.experienceType)) {
+      return res.status(400).json({ message: "Please select Fresher or Experienced." });
+    }
+
+    const requiredTables = ["education", "postGraduation", "family", "jobAcceptanceCriteria"];
+    if (formData.experienceType === "Experienced") requiredTables.push("experience", "references");
+    const tableDefinitions = {
+      education: { rows: ["10th (SSC)", "12th (HSC)", "Graduation"], columns: ["Year of passing", "University name", "Percentage obtained"], label: "Standard education details" },
+      postGraduation: { rows: ["PG qualification"], columns: ["Year of passing", "University name", "Percentage obtained"], label: "PG qualification details" },
+      experience: { rows: ["Organization name", "Designation", "Date of joining (DDMMYYYY)", "Date of leaving (DDMMYYYY)", "Started with salary at", "Current salary / left at what salary", "Paid leaves if any", "Bonus / incentive", "Working days and time", "Organization type", "Size of organization", "Whom you report to", "Who reports to you", "Notice period", "Reason for leaving"], columns: ["Current job", "Previous job 1", "Previous job 2", "Previous job 3"], label: "Relevant experience" },
+      references: { rows: ["Reporting manager 1", "Reporting manager 2"], columns: ["Name", "Contact number", "Current organization", "Position / designation / role"], label: "Reporting manager references" },
+      family: { rows: ["Mother", "Father", "Brother", "Sister", "Husband / Wife"], columns: ["Name", "Occupation", "Organization name", "Designation", "Age"], label: "Family details" },
+      jobAcceptanceCriteria: { rows: ["Priority 1", "Priority 2", "Priority 3", "Priority 4", "Priority 5"], columns: ["Job acceptance criteria", "Criteria weight (points)"], label: "Job acceptance criteria" }
+    };
+    for (const tableName of requiredTables) {
+      const definition = tableDefinitions[tableName];
+      const rows = formData[tableName];
+      if (!Array.isArray(rows) || rows.length !== definition.rows.length) {
+        return res.status(400).json({ message: `Please complete the ${definition.label} table.` });
+      }
+      for (let rowIndex = 0; rowIndex < definition.rows.length; rowIndex += 1) {
+        for (const column of definition.columns) {
+          const error = missing(`${definition.label} — ${definition.rows[rowIndex]}, ${column}`, rows[rowIndex]?.[column]);
+          if (error) return res.status(400).json({ message: error });
+        }
+      }
+    }
+    const criteriaRows = formData.jobAcceptanceCriteria || [];
+    const weights = criteriaRows.map(row => Number(row?.["Criteria weight (points)"]));
+    if (weights.some(weight => !Number.isInteger(weight) || weight < 0 || weight > 100)) {
+      return res.status(400).json({ message: "Each job acceptance criteria weight must be a whole number from 0 to 100." });
+    }
+    const totalPoints = weights.reduce((sum, weight) => sum + weight, 0);
     if (totalPoints !== 100) return res.status(400).json({ message: `Job acceptance criteria must total exactly 100 points. Current total: ${totalPoints}.` });
   }
 
@@ -175,6 +223,28 @@ export async function updateStatus(req, res) {
   if (!item) return res.status(404).json({ message: "Application not found" });
   res.json(item);
 }
+
+export async function deleteApplication(req, res) {
+  const application = await Application.findById(req.params.id);
+  if (!application) return res.status(404).json({ message: "Application not found" });
+
+  await Application.findByIdAndDelete(application._id);
+
+  // Best-effort cleanup of stored resume and photo assets.
+  try {
+    const ik = getImageKit();
+    const fileIds = [application.imagekitFileId, application.photoFileId].filter(Boolean);
+    for (const fileId of fileIds) {
+      try { await ik.deleteFile(fileId); }
+      catch (error) { console.error("Application deleted, but ImageKit cleanup failed:", error.message); }
+    }
+  } catch (error) {
+    console.error("Application deleted, but ImageKit cleanup could not run:", error.message);
+  }
+
+  return res.json({ message: "Candidate application deleted successfully.", id: String(application._id) });
+}
+
 
 function validTimezone(timezone) {
   try {

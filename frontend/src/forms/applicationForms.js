@@ -115,9 +115,11 @@ export const APPLICATION_FORMS = {
         { name: "education", label: "Standard education details", columns: ["Year of passing", "University name", "Percentage obtained"], rows: ["10th (SSC)", "12th (HSC)", "Graduation"] },
         { name: "postGraduation", label: "PG qualification details (if any)", columns: ["Year of passing", "University name", "Percentage obtained"], rows: ["PG qualification"] }
       ]},
-      { title: "Total experience", tables: [
-        { name: "experience", label: "Relevant experience (latest to earliest)", columns: ["Current job", "Previous job 1", "Previous job 2", "Previous job 3"], rows: ["Organization name", "Designation", "Date of joining (DDMMYYYY)", "Date of leaving (DDMMYYYY)", "Started with salary at", "Current salary / left at what salary", "Paid leaves if any", "Bonus / incentive", "Working days and time", "Organization type", "Size of organization", "Whom you report to", "Who reports to you", "Notice period", "Reason for leaving"] },
-        { name: "references", label: "References — last two reporting managers", columns: ["Name", "Contact number", "Current organization", "Position / designation / role"], rows: ["Reporting manager 1", "Reporting manager 2"] }
+      { title: "Total experience", fields: [
+        { name: "experienceType", label: "Experience category", type: "radio", options: ["Fresher", "Experienced"], required: true, wide: true }
+      ], tables: [
+        { name: "experience", label: "Relevant experience (latest to earliest)", visibleWhen: { field: "experienceType", value: "Experienced" }, columns: ["Current job", "Previous job 1", "Previous job 2", "Previous job 3"], rows: ["Organization name", "Designation", "Date of joining (DDMMYYYY)", "Date of leaving (DDMMYYYY)", "Started with salary at", "Current salary / left at what salary", "Paid leaves if any", "Bonus / incentive", "Working days and time", "Organization type", "Size of organization", "Whom you report to", "Who reports to you", "Notice period", "Reason for leaving"] },
+        { name: "references", label: "References — last two reporting managers", visibleWhen: { field: "experienceType", value: "Experienced" }, columns: ["Name", "Contact number", "Current organization", "Position / designation / role"], rows: ["Reporting manager 1", "Reporting manager 2"] }
       ]},
       { title: "Family details", tables: [
         { name: "family", label: "Family details", columns: ["Name", "Occupation", "Organization name", "Designation", "Age"], rows: ["Mother", "Father", "Brother", "Sister", "Husband / Wife"] }

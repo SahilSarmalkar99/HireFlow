@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { createUser, listUsers, login } from "../controllers/authController.js";
 import { createJob, deleteJob, getPublicJob, listJobs, updateJob } from "../controllers/jobController.js";
-import { listApplications, rescheduleInterview, scheduleInterview, submitApplication, updateStatus, upload } from "../controllers/applicationController.js";
+import { listApplications, rescheduleInterview, scheduleInterview, submitApplication, updateStatus, deleteApplication, upload } from "../controllers/applicationController.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
 import { sendChatMessage, resetChatSession } from "../services/chatbotClient.js";
@@ -40,6 +40,7 @@ router.get("/public/jobs/:id", wrap(getPublicJob));
 router.post("/public/jobs/:id/apply", applyLimiter, upload.fields([{ name: "resume", maxCount: 1 }, { name: "photo", maxCount: 1 }]), wrap(submitApplication));
 router.get("/applications", requireAuth, wrap(listApplications));
 router.patch("/applications/:id/status", requireAuth, wrap(updateStatus));
+router.delete("/applications/:id", requireAuth, wrap(deleteApplication));
 router.post("/applications/:id/interview", requireAuth, wrap(scheduleInterview));
 router.patch("/applications/:id/interview/reschedule", requireAuth, wrap(rescheduleInterview));
 export default router;

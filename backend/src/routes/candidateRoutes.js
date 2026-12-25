@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { apply, listCandidates, getCandidate, updateStatus, scheduleInterview } from "../controllers/candidateController.js";
+import { apply, listCandidates, getCandidate, updateStatus, scheduleInterview, deleteCandidate } from "../controllers/candidateController.js";
 import { resumeUpload } from "../middleware/upload.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -8,5 +8,6 @@ router.post("/apply", resumeUpload.single("resume"), asyncHandler(apply));
 router.get("/", requireAuth, asyncHandler(listCandidates));
 router.get("/:id", requireAuth, asyncHandler(getCandidate));
 router.patch("/:id/status", requireAuth, asyncHandler(updateStatus));
+router.delete("/:id", requireAuth, asyncHandler(deleteCandidate));
 router.post("/:id/interview", requireAuth, asyncHandler(scheduleInterview));
 export default router;

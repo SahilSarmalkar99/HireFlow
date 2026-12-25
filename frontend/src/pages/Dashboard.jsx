@@ -66,6 +66,18 @@ export default function Dashboard() {
     try { await api.patch(`/applications/${id}/status`, { status }); await load(); setSelected(current => current ? { ...current, status } : current); }
     catch (e) { setError(e.response?.data?.message || "Could not update status"); }
   }
+  async function deleteApplicationRecord(application) {
+    if (!window.confirm(`Delete candidate ${application.candidateName}'s application for "${application.job?.title || "this position"}"? This cannot be undone.`)) return;
+    setError(""); setNotice("");
+    try {
+      await api.delete(`/applications/${application._id}`);
+      setApps(current => current.filter(item => item._id !== application._id));
+      if (selected?._id === application._id) setSelected(null);
+      setNotice(`Application from ${application.candidateName} deleted.`);
+    } catch (e) {
+      setError(e.response?.data?.message || "Could not delete candidate application.");
+    }
+  }
   function openCandidate(candidate) {
     setSelected(candidate); setRescheduling(false); setError(""); setNotice("");
     setInterview(candidate.interviewAt ? {
@@ -107,7 +119,7 @@ export default function Dashboard() {
     <nav className={`fixed inset-x-3 bottom-3 z-20 grid ${user?.role === "admin" ? "grid-cols-4" : "grid-cols-3"} gap-2 rounded-2xl border-2 border-black bg-[#fffdf5] p-2 shadow-[5px_5px_0_#111] lg:hidden`}>{[["overview","Overview",ClipboardList],["jobs","Jobs",BriefcaseBusiness],["applications","Applicants",Users], ...(user?.role === "admin" ? [["users","Users",UserCog]] : [])].map(([id,label,Icon]) => <button key={id} onClick={() => setTab(id)} className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-black ${tab===id ? "bg-[#b8f36b]" : "bg-transparent"}`}><Icon size={18}/>{label}</button>)}</nav>
     <main className="min-w-0 lg:ml-64"><header className="sticky top-0 z-10 flex items-center justify-between border-b bg-white/90 px-5 py-4 backdrop-blur md:px-8"><div><p className="text-xs text-slate-400">Recruiter workspace</p><h1 className="text-xl font-bold capitalize">{tab}</h1></div><div className="flex items-center gap-2"><button onClick={() => setShowChatbot(true)} className="flex items-center gap-2 rounded-xl border border-[#dce5de] bg-white px-3 py-2.5 text-sm font-semibold text-[#263b35] transition hover:bg-[#f6f8f5]"><Sparkles size={17}/> <span className="hidden sm:inline">Ask AI</span></button><button onClick={() => { setEditingJobId(null); setJobForm(emptyJob); setError(""); setShowJob(true); }} className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white"><Plus size={17}/> Post a job</button><button onClick={logout} className="rounded-xl border p-2 lg:hidden"><LogOut size={18}/></button></div></header>
       <div className="mx-auto max-w-7xl space-y-7 p-4 pb-28 sm:p-5 sm:pb-28 md:p-8 md:pb-28">{error && !selected && <div className="flex justify-between rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}<button onClick={() => setError("")}><X size={16}/></button></div>}
-        {tab === "overview" && <><div><h2 className="text-2xl font-bold">Good to see you, {user?.name?.split(" ")[0]}</h2><p className="mt-1 text-slate-500">Here is what's happening across your hiring pipeline.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Total applicants", counts.total, Users], ["Open positions", counts.open, BriefcaseBusiness], ["Shortlisted", counts.shortlisted, Sparkles], ["Interviews", counts.interviews, CalendarDays]].map(([label, value, Icon]) => <div key={label} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><div className="flex justify-between text-sm text-slate-500"><span>{label}</span><Icon size={18} className="text-brand"/></div><p className="mt-4 text-3xl font-bold">{value}</p></div>)}</div><section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><div className="mb-4 flex items-center justify-between"><h3 className="font-bold">Recent applications</h3><button onClick={() => setTab("applications")} className="text-sm font-semibold text-brand">View all</button></div><ApplicationTable items={apps.slice(0, 6)} onSelect={openCandidate}/></section><section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><h3 className="mb-4 font-bold">Active job postings</h3><JobTable jobs={jobs.filter(j => j.status === "open").slice(0, 5)} onDelete={deleteJob} onEdit={openEditJob}/></section></>}
+        {tab === "overview" && <><div><h2 className="text-2xl font-bold">Good to see you, {user?.name?.split(" ")[0]}</h2><p className="mt-1 text-slate-500">Here is what's happening across your hiring pipeline.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Total applicants", counts.total, Users], ["Open positions", counts.open, BriefcaseBusiness], ["Shortlisted", counts.shortlisted, Sparkles], ["Interviews", counts.interviews, CalendarDays]].map(([label, value, Icon]) => <div key={label} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><div className="flex justify-between text-sm text-slate-500"><span>{label}</span><Icon size={18} className="text-brand"/></div><p className="mt-4 text-3xl font-bold">{value}</p></div>)}</div><section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><div className="mb-4 flex items-center justify-between"><h3 className="font-bold">Recent applications</h3><button onClick={() => setTab("applications")} className="text-sm font-semibold text-brand">View all</button></div><ApplicationTable items={apps.slice(0, 6)} onSelect={openCandidate} onDelete={deleteApplicationRecord}/></section><section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-soft"><h3 className="mb-4 font-bold">Active job postings</h3><JobTable jobs={jobs.filter(j => j.status === "open").slice(0, 5)} onDelete={deleteJob} onEdit={openEditJob}/></section></>}
         {tab === "jobs" && <section className="rounded-2xl border border-[#e4eae5] bg-white p-5 shadow-[0_5px_20px_rgba(30,50,39,.045)] sm:p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-bold text-[#263b35]">Your job postings</h2>
@@ -118,7 +130,7 @@ export default function Dashboard() {
           </div>
           <JobTable jobs={jobs.filter(j => (!jobSearch || `${j.title} ${j.company} ${j.location||""}`.toLowerCase().includes(jobSearch.toLowerCase())) && (jobStatusFilter==="all" || String(j.status).toLowerCase()===jobStatusFilter))} onDelete={deleteJob} onEdit={openEditJob}/>
         </section>}
-        {tab === "applications" && <section className="rounded-2xl border bg-white p-5 shadow-soft"><div className="mb-5 flex flex-wrap gap-3"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search candidates…" className="w-full rounded-xl border py-2.5 pl-10 pr-3 text-sm"/></div><select value={jobFilter} onChange={e => setJobFilter(e.target.value)} className="rounded-xl border px-3 text-sm"><option value="">All jobs</option>{jobs.map(j => <option key={j._id} value={j._id}>{j.title}</option>)}</select></div><ApplicationTable items={filtered} onSelect={openCandidate}/></section>}
+        {tab === "applications" && <section className="rounded-2xl border bg-white p-5 shadow-soft"><div className="mb-5 flex flex-wrap gap-3"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search candidates…" className="w-full rounded-xl border py-2.5 pl-10 pr-3 text-sm"/></div><select value={jobFilter} onChange={e => setJobFilter(e.target.value)} className="rounded-xl border px-3 text-sm"><option value="">All jobs</option>{jobs.map(j => <option key={j._id} value={j._id}>{j.title}</option>)}</select></div><ApplicationTable items={filtered} onSelect={openCandidate} onDelete={deleteApplicationRecord}/></section>}
         {tab === "users" && user?.role === "admin" && <UserManagement />}
       </div>
     </main>
@@ -154,10 +166,38 @@ function JobTable({ jobs, onDelete, onEdit }) {
     </div>
     <div className="flex shrink-0 items-center gap-2">
       <span className={`rounded-full border px-3 py-1 text-xs font-medium ${String(j.status).toLowerCase()==="open"?"border-[#cbdccf] bg-[#eef7ef] text-[#3d704d]":"border-slate-200 bg-slate-50 text-slate-500"}`}>{j.status}</span>
-      <button type="button" title="Edit job post" onClick={() => onEdit?.(j)} className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700" aria-label={`Edit ${j.title}`}><Pencil size={16}/></button>
-      <button type="button" title="Delete job post" onClick={() => onDelete?.(j)} className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete ${j.title}`}><Trash2 size={16}/></button>
+      <button type="button" title="Edit job post" onClick={() => onEdit?.(j)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-300" aria-label={`Edit ${j.title}`}><Pencil size={14}/> Edit</button>
+      <button type="button" title="Delete job post" onClick={() => onDelete?.(j)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-300" aria-label={`Delete ${j.title}`}><Trash2 size={14}/> Delete</button>
     </div>
   </div>) : <p className="py-10 text-center text-sm text-slate-500">No job postings match your filters.</p>}</div>;
 }
-function ApplicationTable({ items, onSelect }) { return <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="pb-3">Candidate</th><th className="pb-3">Position</th><th className="pb-3">AI score</th><th className="pb-3">Status</th><th className="pb-3">Applied</th><th/></tr></thead><tbody>{items.map(a => <tr key={a._id} className="border-t border-slate-100"><td className="py-3"><p className="font-semibold">{a.candidateName}</p><p className="text-xs text-slate-400">{a.candidateEmail}</p></td><td>{a.job?.title || "—"}</td><td className="font-semibold">{a.score ?? "Pending"}</td><td><span className={`rounded-full px-2.5 py-1 text-xs ${badge[a.status] || badge.received}`}>{a.status?.replaceAll("_", " ")}</span></td><td className="text-slate-500">{new Date(a.createdAt).toLocaleDateString()}</td><td><button onClick={() => onSelect(a)} className="font-semibold text-brand">Review</button></td></tr>)}</tbody></table>{!items.length && <p className="py-8 text-center text-sm text-slate-400">No applications found.</p>}</div>; }
+function ApplicationTable({ items, onSelect, onDelete }) {
+  return <div className="overflow-x-auto">
+    <table className="w-full min-w-[760px] text-left text-sm">
+      <thead className="text-xs uppercase tracking-wide text-slate-400">
+        <tr>
+          <th className="pb-3">Candidate</th><th className="pb-3">Position</th><th className="pb-3">AI score</th><th className="pb-3">Status</th><th className="pb-3">Applied</th><th className="pb-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>{items.map(a => <tr key={a._id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
+        <td className="py-3"><p className="font-semibold text-slate-800">{a.candidateName}</p><p className="text-xs text-slate-400">{a.candidateEmail}</p></td>
+        <td className="text-slate-600">{a.job?.title || "—"}</td>
+        <td className="font-semibold text-slate-700">{a.score ?? "Pending"}</td>
+        <td><span className={`rounded-full px-2.5 py-1 text-xs ${badge[a.status] || badge.received}`}>{a.status?.replaceAll("_", " ")}</span></td>
+        <td className="text-slate-500">{new Date(a.createdAt).toLocaleDateString()}</td>
+        <td className="py-3">
+          <div className="flex min-w-[160px] justify-end gap-2">
+            <button type="button" onClick={() => onSelect(a)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#cbdccf] bg-[#f1f7f1] px-3 py-2 text-xs font-bold text-[#315b43] transition hover:border-[#9fbea6] hover:bg-[#e5f1e6] focus:outline-none focus:ring-2 focus:ring-[#a9c8af]" aria-label={`Review ${a.candidateName}`}>
+              <ExternalLink size={14}/> Review
+            </button>
+            <button type="button" onClick={() => onDelete?.(a)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-300" aria-label={`Delete ${a.candidateName}`}>
+              <Trash2 size={14}/> Delete
+            </button>
+          </div>
+        </td>
+      </tr>)}</tbody>
+    </table>
+    {!items.length && <p className="py-8 text-center text-sm text-slate-400">No applications found.</p>}
+  </div>;
+}
 function Modal({ title, close, children, wide = false }) { return <div className="fixed inset-0 z-30 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm"><div className={`modal-card ${wide ? "candidate-review-modal max-w-5xl" : "max-w-2xl"} max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl`}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-bold">{title}</h3><button onClick={close} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X/></button></div>{children}</div></div>; }

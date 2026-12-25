@@ -254,15 +254,29 @@ export async function deleteApplication(req, res) {
 }
 
 
-function validTimezone(timezone) {
-  try {
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone
-    }).format(new Date());
+function normalizeTimezone(value) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return "Asia/Kolkata";
 
-    return true;
+  // Accept common labels users may enter instead of an IANA timezone ID.
+  const aliases = {
+    IST: "Asia/Kolkata",
+    "INDIA STANDARD TIME": "Asia/Kolkata",
+    "INDIAN STANDARD TIME": "Asia/Kolkata",
+    "GMT+5:30": "Asia/Kolkata",
+    "UTC+5:30": "Asia/Kolkata",
+    "GMT+05:30": "Asia/Kolkata",
+    "UTC+05:30": "Asia/Kolkata",
+    "GMT": "UTC",
+    "Z": "UTC"
+  };
+  const candidate = aliases[raw.toUpperCase()] || raw;
+
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: candidate })
+      .resolvedOptions().timeZone;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -272,9 +286,10 @@ function validateInterviewPayload(body = {}) {
     interviewAt,
     dateTime,
     interviewDateTime,
-    timezone = "Asia/Kolkata",
+    timezone: requestedTimezone = "Asia/Kolkata",
     meetingLink = ""
   } = body;
+  const timezone = normalizeTimezone(requestedTimezone);
 
   const rawDate = startAt || interviewAt || dateTime || interviewDateTime;
 
@@ -292,8 +307,8 @@ function validateInterviewPayload(body = {}) {
     return { error: "Interview date and time must be in the future." };
   }
 
-  if (!validTimezone(timezone)) {
-    return { error: "Please provide a valid timezone." };
+  if (!timezone) {
+    return { error: "Please provide a valid timezone (for example, Asia/Kolkata, Europe/London, or America/New_York)." };
   }
 
   if (meetingLink && !/^https?:\/\//i.test(meetingLink)) {
